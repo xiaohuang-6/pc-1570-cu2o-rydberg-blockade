@@ -1,0 +1,218 @@
+{
+  "checked_by_calculation": [
+    {
+      "claim": "(25/7)^4.4 approx 270",
+      "computed": 270.710226415,
+      "flagged": false,
+      "id": "AUD-01",
+      "note": "Matches within 0.26%, but propagating +/-1.8 (90% CL) gives [27.4, 2676.8] (~97.8x span).",
+      "printed": 270.0,
+      "rel_diff": 0.0026304682037037864,
+      "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 2"
+    },
+    {
+      "claim": "V_mode 30 -> 1 um^3 gives ~30x geometric U gain while raising n to 20-25",
+      "computed": 2.0666682,
+      "flagged": true,
+      "id": "AUD-02",
+      "note": "Geometric volume ratio 30/1=30.0x is exact, but a 1 um^3 sphere has diameter 1.241 um < 2*r_25 = 2.067 um (exciton-confinement wall forbids naive simultaneous 1 um^3 + n=25).",
+      "printed": 1.2407009817988,
+      "rel_diff": 0.6657262550108503,
+      "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 3"
+    },
+    {
+      "claim": "100 uJ/cm^2 at n=4 yields rho = 5.7e3 um^-3",
+      "computed": 5495.59702838,
+      "flagged": true,
+      "id": "AUD-03",
+      "note": "Printed Methods constants give 5495.6 um^-3 vs 5700.0 um^-3 (3.59% offset, consistent with rounding of tau_p/T/tau').",
+      "printed": 5700.0,
+      "rel_diff": 0.03586017045964916,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, Methods Eq. (2) vs Fig. 5c"
+    },
+    {
+      "claim": "a_0 = 0.83 nm deduced with eps_r = 7.5",
+      "computed": 1.116251587474858,
+      "flagged": true,
+      "id": "AUD-04",
+      "note": "a_0 = 0.83 nm with eps_r = 7.5 implies Ry* = 115.66 meV, whereas Cu2O Ry* ~ 86-97 meV yields a_0 = 1.116-0.990 nm (increasing Pauli V_B proportional to a_0^3 by 2.43x at 86 meV).",
+      "printed": 0.83,
+      "rel_diff": 0.3448814306926,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, SI Sec. 7.2 Eq. (S17)-(S18)"
+    },
+    {
+      "claim": "dOmega_n/dgamma_n = 2*G_n*(kappa/2 + gamma_n)/(Omega_n*Lambda_n)",
+      "computed": 1.1343307013720916e-50,
+      "flagged": true,
+      "id": "AUD-05",
+      "note": "dOmega_n/dG_n matches Eq. (S8) exactly (res 1.80e-51), but printed dOmega_n/dgamma_n has a factor-of-2 error and omits -gamma_n/Omega_n (error 8.8538e-01, >2x off at G=0.5, k=1.8, g=0.05 meV; unused in their blockade-only calculation).",
+      "printed": 0.8853799552116502,
+      "rel_diff": 0.8853799552116502,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, SI Eq. (S11)"
+    },
+    {
+      "claim": "p-exciton f_25 / 25^4 approx 157 (read from Fig. S11c)",
+      "computed": 156.94067761981,
+      "flagged": false,
+      "id": "AUD-06",
+      "note": "Exact 80-dps Gegenbauer integral matches Fig. S11(c) (n=3: 70.21, n=10: 138.83, n=25: 156.94).",
+      "printed": 157.0,
+      "rel_diff": 0.0003778495553502974,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, SI Eq. (S20) & Fig. S11(c)"
+    },
+    {
+      "claim": "C_6(n) approx 10^-15 n^11 meV um^6 (checked at n=20, np-np |M|=2)",
+      "computed": 0.49760353729388,
+      "flagged": true,
+      "id": "AUD-07",
+      "note": "Table I np-np |M|=2 gives 0.4976 meV um^6 vs 0.2048 meV um^6 (2.43x larger); note Table I applies strictly to 12 <= n <= 25 (n=11 has a Foerster resonance).",
+      "printed": 0.2048,
+      "rel_diff": 1.4297047719427733,
+      "source": "Makhonin et al. (2024) Fig. 3 caption vs Walther et al. (2018) arXiv:1807.05896 Table I"
+    },
+    {
+      "claim": "L = 26.0 um, n_0 = 2.7386 gives FSR approx 9 meV",
+      "computed": 8.706315301,
+      "flagged": true,
+      "id": "AUD-08",
+      "note": "Exact Fabry-Perot FSR is 8.706 meV (3.26% below rounded 9 meV); also Q=2000 at 2.165 eV corresponds to kappa=1.083 meV vs 1.4-2.5 meV plotted in Fig. S7.",
+      "printed": 9.0,
+      "rel_diff": 0.03263163322222221,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, p. 3 & SI Sec. 5"
+    },
+    {
+      "claim": "1.0 ps Gaussian pulse gives effective width tau_p = 1.57 ps",
+      "computed": 1.50538369558,
+      "flagged": true,
+      "id": "AUD-09",
+      "note": "Exact sqrt(pi/(2 ln 2)) = 1.5054 ps; Wait: matches 1.57 ps within 4.12% (1.505 vs 1.57 = 4.2%!).",
+      "printed": 1.57,
+      "rel_diff": 0.04115688179617841,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, SI Sec. 5"
+    },
+    {
+      "claim": "Gamma(24) = 28 * 24^-3 THz = 2 GHz",
+      "computed": 2.025462962963,
+      "flagged": false,
+      "id": "AUD-10",
+      "note": "Exact 28000 / 24^3 = 2.0255 GHz (1.27% match to rounded 2 GHz).",
+      "printed": 2.0,
+      "rel_diff": 0.012731481481500051,
+      "source": "Khazali, Heshami, Simon (2017), arXiv:1702.01213, Sec. 7"
+    },
+    {
+      "claim": "Scaling exponent 4.4 +/- 1.8 (90% CL, n=3..7) distinguishes Rydberg (~5.5) from Pauli (~2.5)",
+      "computed": 2.4841058478464,
+      "flagged": true,
+      "id": "AUD-11",
+      "note": "With df=3, t_90=2.353 gives SE=0.765; separation from n^2.5 is only t=2.48 (two-sided p=0.089), so exponent alone does not exclude Pauli at >=3 sigma (consistent with SI Sec. 7.2's own caveat).",
+      "printed": 5.0,
+      "rel_diff": 0.50317883043072,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, Fig. 3b"
+    },
+    {
+      "claim": "Eq. (S22) passive susceptibility sign matches Fig. 4 positive n_2 on blue side (E > E_n)",
+      "computed": -2.0,
+      "flagged": true,
+      "id": "AUD-12",
+      "note": "Eq. (S22) gives Im[chi(omega_n)] = -2 < 0 (opposite sign to passive absorption), so Eq. (S26) predicts n_2 < 0 for omega > omega_n, whereas Fig. 4 plots the physically correct n_2 > 0 on the blue side.",
+      "printed": 2.0,
+      "rel_diff": 2.0,
+      "source": "Makhonin et al. (2024), arXiv:2401.02868v2, SI Eq. (S22) & (S26) vs Fig. 4"
+    }
+  ],
+  "counts": {
+    "checked_by_calculation": 12,
+    "flagged": 9,
+    "manual_reading_only": 17,
+    "unflagged": 3
+  },
+  "manual_reading_only": [
+    {
+      "id": "MAN-01",
+      "scope": "Card source 1 (ACS Nano 2024); states Rydberg blockade in bulk Cu2O is far from single-photon regime and reviews solid-state qNLO challenges.",
+      "source": "arXiv:2411.06630 (Kala et al., 2024)"
+    },
+    {
+      "id": "MAN-02",
+      "scope": "Card source 2; strong coupling up to n=7 in 26 um Ag/Cu2O/Ag cavity at 4 K, pulsed nonlinear beta ~ n^(4.4 +/- 1.8), pump-probe 40 ps ultrafast + 0.3-1.8 ns plasma recovery.",
+      "source": "arXiv:2401.02868v2 / Light Sci. Appl. 13, 47 (2024)"
+    },
+    {
+      "id": "MAN-03",
+      "scope": "Card source 3; restates PC-1570 as open (U/gamma ~ 10^-3), highlights unmeasured pathway ratio b and THz dressing Rabi frequency, and notes g^(2)(0) < 0.5 benchmark.",
+      "source": "Ohadi et al., Sci. Bull. 71, 5115-5119 (2026), doi:10.1016/j.scib.2026.09.011"
+    },
+    {
+      "id": "MAN-04",
+      "scope": "Crossref-verified DOI; first demonstration of Rydberg exciton-polaritons in a Cu2O microcavity (up to n=6, linear regime).",
+      "source": "Orfanakis et al., Nat. Mater. 21, 767-772 (2022), doi:10.1038/s41563-022-01230-4"
+    },
+    {
+      "id": "MAN-05",
+      "scope": "Crossref-verified DOI; observation of yellow Rydberg excitons up to n=25 in natural Cu2O.",
+      "source": "Kazimierczuk et al., Nature 514, 343-347 (2014), doi:10.1038/nature13832"
+    },
+    {
+      "id": "MAN-06",
+      "scope": "PDF opened; THz/two-photon Rydberg polariton nonlinearity proposal and soft-core blockade radius R_b^(X) estimates for Cu2O.",
+      "source": "Walther, Johne, Pohl, Nat. Commun. 9, 1309 (2018), arXiv:1711.01601"
+    },
+    {
+      "id": "MAN-07",
+      "scope": "PDF & Table I PNG opened; microscopic C_6(n) = n^11 (c_0 + c_1 n + c_2 n^2) for 12 <= n <= 25 and n=11 Foerster resonance.",
+      "source": "Walther, Krueger, Scheel, Pohl, Phys. Rev. B 98, 165201 (2018), arXiv:1807.05896"
+    },
+    {
+      "id": "MAN-08",
+      "scope": "PDF & p. 3 PNG opened; microscopic Fano-EIT susceptibility Eq. (11) controlling phonon-assisted absorption background via ratio b.",
+      "source": "Walther, Gruenwald, Pohl, Phys. Rev. Lett. 125, 173601 (2020), arXiv:2007.07076"
+    },
+    {
+      "id": "MAN-09",
+      "scope": "PDF opened; weak-coupling CW single-photon source proposal for n=24 in 4 um cubic Cu2O crystal, predicting g^(2)(0)=0.007.",
+      "source": "Khazali, Heshami, Simon, J. Phys. B 50, 215301 (2017), arXiv:1702.01213"
+    },
+    {
+      "id": "MAN-10",
+      "scope": "PDF opened; GaAs fiber-cavity polariton benchmark (A=3 um^2, E_R=3.5 meV, kappa=28 ueV, gamma_x=40 ueV, U_LP=13+/-6 ueV, g^(2)(0)=0.95+/-0.02 at 80 MHz).",
+      "source": "Delteil et al., Nat. Mater. 18, 219-222 (2019), arXiv:1805.04020"
+    },
+    {
+      "id": "MAN-11",
+      "scope": "Crossref-verified DOI; dispersive quantum correlations in fiber-cavity GaAs polaritons (wrong arXiv hit 1712.05149 discarded prior to extraction).",
+      "source": "Munoz-Matutano et al., Nat. Mater. 18, 213-218 (2019), doi:10.1038/s41563-019-0281-z"
+    },
+    {
+      "id": "MAN-12",
+      "scope": "PDF opened; time-resolved Cu2O blockade dynamics for n=2-7 at 10^14-10^16 cm^-3 highlighting resonant dipolar interactions and blockade-coupled recombination.",
+      "source": "Minarik, Arsenault, et al. (2025), arXiv:2508.05806"
+    },
+    {
+      "id": "MAN-13",
+      "scope": "PDF opened; DFT reassignment of sub-band-gap PL defects in synthetic Cu2O to O/Cu interstitials and split Cu vacancies rather than simple vacancies.",
+      "source": "Brewin, Jones, Clark (2026), arXiv:2602.12466v2"
+    },
+    {
+      "id": "MAN-14",
+      "scope": "PDF opened; density-matrix quantum-beat theory of Rydberg excitons in Cu2O including vdW blockade.",
+      "source": "arXiv:2502.17045v3 (2025)"
+    },
+    {
+      "id": "MAN-15",
+      "scope": "Crossref-verified DOI; experimental asymmetric Rydberg blockade of giant excitons in Cu2O.",
+      "source": "Heckotter et al., Nat. Commun. 12, 3556 (2021), doi:10.1038/s41467-021-23852-z"
+    },
+    {
+      "id": "MAN-16",
+      "scope": "Crossref-verified DOI; CW self-Kerr effect across yellow Rydberg series in bulk Cu2O.",
+      "source": "Morin et al., Phys. Rev. Lett. 129, 137401 (2022), doi:10.1103/PhysRevLett.129.137401"
+    },
+    {
+      "id": "MAN-17",
+      "scope": "Crossref-verified DOI; local tuning of Rydberg exciton energies in nanofabricated Cu2O pillars.",
+      "source": "Paul et al., Commun. Mater. 5, 43 (2024), doi:10.1038/s43246-024-00481-9"
+    }
+  ],
+  "schema": "pc-1570-audit/1"
+}

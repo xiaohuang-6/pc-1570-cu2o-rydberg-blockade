@@ -1,0 +1,216 @@
+// Independent zero-dependency ISO C++17 cross-check for PC-1570.
+// Compile: g++ -std=c++17 -O2 -Wall -Wextra -Werror cpp/crosscheck.cpp -o /tmp/pc1570_cc
+#include <cmath>
+#include <complex>
+#include <iomanip>
+#include <iostream>
+#include <vector>
+
+using cd = std::complex<double>;
+
+static constexpr double kPi = 3.141592653589793238462643383279502884;
+
+// Complex Gaussian elimination with partial pivoting (for exact Lindblad steady state).
+static std::vector<cd> solve_complex(std::vector<std::vector<cd>> A, std::vector<cd> b) {
+    const std::size_t n = b.size();
+    for (std::size_t col = 0; col < n; ++col) {
+        std::size_t piv = col;
+        double best = std::abs(A[col][col]);
+        for (std::size_t r = col + 1; r < n; ++r) {
+            double v = std::abs(A[r][col]);
+            if (v > best) { best = v; piv = r; }
+        }
+        if (piv != col) { std::swap(A[piv], A[col]); std::swap(b[piv], b[col]); }
+        cd d = A[col][col];
+        for (std::size_t r = col + 1; r < n; ++r) {
+            cd f = A[r][col] / d;
+            if (f == cd(0.0, 0.0)) continue;
+            for (std::size_t c = col; c < n; ++c) A[r][c] -= f * A[col][c];
+            b[r] -= f * b[col];
+        }
+    }
+    std::vector<cd> x(n, cd(0.0, 0.0));
+    for (std::size_t i = n; i-- > 0;) {
+        cd s = b[i];
+        for (std::size_t c = i + 1; c < n; ++c) s -= A[i][c] * x[c];
+        x[i] = s / A[i][i];
+    }
+    return x;
+}
+
+static double kerr_g2_lindblad(double Delta, double U, double kappa, double gp, double F, std::size_t Ncut) {
+    const std::size_t d = Ncut + 1;
+    const std::size_t m = d * d;
+    std::vector<std::vector<cd>> H(d, std::vector<cd>(d, cd(0.0, 0.0)));
+    std::vector<std::vector<cd>> a(d, std::vector<cd>(d, cd(0.0, 0.0)));
+    std::vector<std::vector<cd>> n_op(d, std::vector<cd>(d, cd(0.0, 0.0)));
+    for (std::size_t i = 0; i < d; ++i) {
+        n_op[i][i] = cd(static_cast<double>(i), 0.0);
+        H[i][i] = cd(Delta * static_cast<double>(i) + 0.5 * U * static_cast<double>(i * (i - 1)), 0.0);
+        if (i > 0) {
+            double sq = std::sqrt(static_cast<double>(i));
+            a[i - 1][i] = cd(sq, 0.0);
+            H[i - 1][i] = cd(F * sq, 0.0);
+            H[i][i - 1] = cd(F * sq, 0.0);
+        }
+    }
+    auto idx = [d](std::size_t r, std::size_t c) { return r + c * d; };
+    std::vector<std::vector<cd>> L(m, std::vector<cd>(m, cd(0.0, 0.0)));
+    // -i [H, rho]
+    for (std::size_t r = 0; r < d; ++r) {
+        for (std::size_t c = 0; c < d; ++c) {
+            std::size_t row = idx(r, c);
+            for (std::size_t k = 0; k < d; ++k) {
+                L[row][idx(k, c)] += cd(0.0, -1.0) * H[r][k];
+                L[row][idx(r, k)] += cd(0.0,  1.0) * H[k][c];
+            }
+            // kappa D[a] rho
+            if (r + 1 < d && c + 1 < d) {
+                L[row][idx(r + 1, c + 1)] += cd(kappa * std::sqrt(static_cast<double>((r + 1) * (c + 1))), 0.0);
+            }
+            L[row][row] += cd(-0.5 * kappa * static_cast<double>(r + c), 0.0);
+            // 2*gp D[n] rho -> -(r - c)^2 * gp
+            double diff = static_cast<double>(r) - static_cast<double>(c);
+            L[row][row] += cd(-gp * diff * diff, 0.0);
+        }
+    }
+    std::vector<cd> rhs(m, cd(0.0, 0.0));
+    for (std::size_t col = 0; col < m; ++col) L[0][col] = cd(0.0, 0.0);
+    for (std::size_t k = 0; k < d; ++k) L[0][idx(k, k)] = cd(1.0, 0.0);
+    rhs[0] = cd(1.0, 0.0);
+    auto v = solve_complex(std::move(L), std::move(rhs));
+    double nbar = 0.0, n2 = 0.0;
+    for (std::size_t k = 0; k < d; ++k) {
+        double pk = v[idx(k, k)].real();
+        nbar += static_cast<double>(k) * pk;
+        n2 += static_cast<double>(k * (k - 1)) * pk;
+    }
+    return n2 / (nbar * nbar);
+}
+
+// 64-point Gauss-Legendre rule via Newton refinement on Legendre polynomials.
+static void gl_rule(int n, std::vector<double>& x, std::vector<double>& w) {
+    x.resize(static_cast<std::size_t>(n));
+    w.resize(static_cast<std::size_t>(n));
+    const int m = (n + 1) / 2;
+    for (int i = 0; i < m; ++i) {
+        double z = std::cos(kPi * (static_cast<double>(i) + 0.75) / (static_cast<double>(n) + 0.5));
+        double pp = 0.0;
+        for (int iter = 0; iter < 50; ++iter) {
+            double p1 = 1.0, p2 = 0.0;
+            for (int j = 1; j <= n; ++j) {
+                double p3 = p2;
+                p2 = p1;
+                p1 = ((2.0 * j - 1.0) * z * p2 - (j - 1.0) * p3) / j;
+            }
+            pp = n * (z * p1 - p2) / (z * z - 1.0);
+            double z1 = z;
+            z = z1 - p1 / pp;
+            if (std::abs(z - z1) < 1e-15) break;
+        }
+        x[static_cast<std::size_t>(i)] = -z;
+        x[static_cast<std::size_t>(n - 1 - i)] = z;
+        double wi = 2.0 / ((1.0 - z * z) * pp * pp);
+        w[static_cast<std::size_t>(i)] = wi;
+        w[static_cast<std::size_t>(n - 1 - i)] = wi;
+    }
+}
+
+static double sphere_avg_g2(double alpha, const std::vector<double>& gx, const std::vector<double>& gw) {
+    // Split [0, 2] into 4 subintervals for high accuracy across sharp transition
+    const double knots[5] = {0.0, 0.25, 0.75, 1.5, 2.0};
+    double a12 = std::pow(alpha, 12);
+    double sum = 0.0;
+    for (int seg = 0; seg < 4; ++seg) {
+        double lo = knots[seg], hi = knots[seg + 1];
+        double mid = 0.5 * (lo + hi), h = 0.5 * (hi - lo);
+        for (std::size_t i = 0; i < gx.size(); ++i) {
+            double s = mid + h * gx[i];
+            double p = 3.0 * s * s - 2.25 * s * s * s + 0.1875 * std::pow(s, 5);
+            double s12 = std::pow(s, 12);
+            sum += h * gw[i] * p * s12 / (s12 + a12);
+        }
+    }
+    return sum;
+}
+
+int main() {
+    // T1: Eq. (S8), eta, G_crit, and Pauli f_3 (GL-64 on xi in [0, inf) via xi = tan(theta))
+    const double G = 0.4155, k = 1.8, g = 0.2;
+    const double Lam = std::sqrt(0.5 * g * (k + g) + G * G);
+    const double Om = 2.0 * std::sqrt(G * Lam - 0.25 * g * g);
+    const double eta = (Lam * Lam + G * G) / (Om * Lam);
+    const double disc = 0.25 * (g * g * (k + g) * (k + g) + std::pow(g, 4));
+    const double Gcrit = std::sqrt(0.5 * (-0.5 * g * (k + g) + std::sqrt(disc)));
+
+    std::vector<double> gx, gw;
+    gl_rule(64, gx, gw);
+    double p3_int = 0.0;
+    for (std::size_t i = 0; i < gx.size(); ++i) {
+        double theta = 0.25 * kPi * (gx[i] + 1.0);
+        double jac = 0.25 * kPi;
+        double xi = std::tan(theta);
+        double sec2 = 1.0 + xi * xi;
+        double t = (xi * xi - 1.0) / sec2;
+        double C1 = 4.0 * t;
+        p3_int += jac * gw[i] * sec2 * std::pow(xi, 6) * std::pow(C1, 4) / std::pow(sec2, 12);
+    }
+    const double f3 = (9.0 * std::pow(2.0, 20) * 27.0 / (10.0 * 64.0)) * p3_int;
+
+    // T2: Exact Lindblad steady state (weak-drive dephasing case + finite nbar U=5, F=0.8)
+    const double g2_deph = kerr_g2_lindblad(-0.4, 10.0, 1.0, 1.0, 1e-4, 5);
+    const double g2_u5_f08 = kerr_g2_lindblad(0.0, 5.0, 1.0, 0.0, 0.8, 9);
+
+    // T3: Sphere-averaged g^(2)(0) at alpha=1.0 and bisection for alpha(0.5)
+    const double g2_alpha1 = sphere_avg_g2(1.0, gx, gw);
+    double lo = 0.5, hi = 2.0;
+    for (int it = 0; it < 100; ++it) {
+        double mid = 0.5 * (lo + hi);
+        if (sphere_avg_g2(mid, gx, gw) > 0.5) lo = mid; else hi = mid;
+    }
+    const double alpha_05 = 0.5 * (lo + hi);
+
+    // T4: Fano-EIT ratio Eq. (11) at b=0.5, gp=gamp=Dg2=1, Oms=0.5, gs=0.01 + DSP cubic root (delta_bw=0.02)
+    const double b = 0.5, gp_c = 1.0, gamp = 1.0, Dg2 = 1.0, Oms = 0.5, gs = 0.01;
+    const double r_om = b * Oms / gp_c;
+    const double alpha0 = gp_c * gp_c / gamp + Dg2;
+    const double eit_ratio = ((gs * (gp_c * gp_c + Dg2 * gamp) + std::pow(gp_c * r_om - Oms, 2) * Dg2) /
+                              (gamp * (gs + r_om * r_om * Dg2) + Oms * Oms)) / alpha0;
+    const double k_d = 0.2, gr_d = 0.005, G_d = 0.5, ge_d = 0.5, db_d = 0.02;
+    const double A_bw = db_d * db_d * ge_d / (G_d * G_d);
+    double xlo = 1e-12, xhi = 1.0;
+    for (int it = 0; it < 120; ++it) {
+        double xm = 0.5 * (xlo + xhi);
+        double f = 2.0 * k_d * xm * xm * xm + (k_d + gr_d) * xm * xm - A_bw;
+        if (f > 0.0) xhi = xm; else xlo = xm;
+    }
+    const double x_opt = 0.5 * (xlo + xhi);
+    const double geff = (k_d * x_opt + gr_d + A_bw / x_opt) / (1.0 + x_opt);
+    const double inherit = std::pow(1.0 / (1.0 + x_opt), 2) * (gr_d / geff);
+
+    // T5: Pileup factor at f_rep=1e5 Hz, tau=13 us; SBR_min(0.5); HBT 5-sigma two-bin counts at g2=0.95
+    const double geom_1e5 = 1.0 / std::expm1(1.0 / (1e5 * 13e-6));
+    const double sbr_min_05 = 1.0 + std::sqrt(2.0);
+    const double nc_095 = 25.0 * 0.95 * (1.0 + 0.95) / (0.05 * 0.05);
+
+    std::cout << std::setprecision(16)
+              << "{\n"
+              << "  \"schema\": \"pc-1570-cpp/1\",\n"
+              << "  \"t1_G_crit_meV\": " << Gcrit << ",\n"
+              << "  \"t1_Lambda_meV\": " << Lam << ",\n"
+              << "  \"t1_Omega_meV\": " << Om << ",\n"
+              << "  \"t1_eta\": " << eta << ",\n"
+              << "  \"t1_pauli_f3\": " << f3 << ",\n"
+              << "  \"t2_g2_deph_U10_gp1\": " << g2_deph << ",\n"
+              << "  \"t2_g2_coh_U5_F0p8\": " << g2_u5_f08 << ",\n"
+              << "  \"t3_alpha_g2_0p5\": " << alpha_05 << ",\n"
+              << "  \"t3_g2_avg_alpha_1\": " << g2_alpha1 << ",\n"
+              << "  \"t4_dsp_inherit_db0p02\": " << inherit << ",\n"
+              << "  \"t4_dsp_x_opt_db0p02\": " << x_opt << ",\n"
+              << "  \"t4_eit_ratio_b0p5\": " << eit_ratio << ",\n"
+              << "  \"t5_geom_1e5\": " << geom_1e5 << ",\n"
+              << "  \"t5_nc_5sigma_0p95_twobin\": " << nc_095 << ",\n"
+              << "  \"t5_sbr_min_0p5\": " << sbr_min_05 << "\n"
+              << "}\n";
+    return 0;
+}
