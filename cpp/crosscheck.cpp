@@ -134,6 +134,83 @@ static double sphere_avg_g2(double alpha, const std::vector<double>& gx, const s
     return sum;
 }
 
+static double sphere_coh_amp_g2(double alpha, const std::vector<double>& gx, const std::vector<double>& gw) {
+    const double knots[5] = {0.0, 0.25, 0.75, 1.5, 2.0};
+    double a6 = std::pow(alpha, 6);
+    double a12 = a6 * a6;
+    double re = 0.0, im = 0.0;
+    for (int seg = 0; seg < 4; ++seg) {
+        double lo = knots[seg], hi = knots[seg + 1];
+        double mid = 0.5 * (lo + hi), h = 0.5 * (hi - lo);
+        for (std::size_t i = 0; i < gx.size(); ++i) {
+            double s = mid + h * gx[i];
+            double p = 3.0 * s * s - 2.25 * s * s * s + 0.1875 * std::pow(s, 5);
+            double s6 = std::pow(s, 6);
+            double s12 = s6 * s6;
+            double d = s12 + a12;
+            re += h * gw[i] * p * s12 / d;
+            im += h * gw[i] * p * (-a6 * s6) / d;
+        }
+    }
+    return re * re + im * im;
+}
+
+static double g2_pulsed_delteil(double d_delteil_ueV, double U_ueV, double Gam_ueV, double tau_L_ps, std::size_t nt) {
+    const double hbar_ueV_ps = 6.62607015e-34 / (2.0 * kPi * 1.602176634e-19) * 1.0e18;
+    const double d_rot = -d_delteil_ueV;
+    const double sigma_t = tau_L_ps / (2.0 * std::sqrt(2.0 * std::log(2.0)));
+    const double tau_p = hbar_ueV_ps / Gam_ueV;
+    const double T = std::max(6.5 * sigma_t, 9.0 * tau_p);
+    const double dt = (2.0 * T) / static_cast<double>(nt - 1);
+    const cd d_tilde(d_rot / hbar_ueV_ps, -0.5 * Gam_ueV / hbar_ueV_ps);
+    const cd d2_tilde((2.0 * d_rot + U_ueV) / hbar_ueV_ps, -Gam_ueV / hbar_ueV_ps);
+    const double inv_4sig2 = 1.0 / (4.0 * sigma_t * sigma_t);
+    const cd neg_i(0.0, -1.0);
+    const double rt2 = std::sqrt(2.0);
+    std::vector<cd> c1(nt, cd(0.0, 0.0)), c2(nt, cd(0.0, 0.0));
+    for (std::size_t k = 0; k + 1 < nt; ++k) {
+        double tk = -T + static_cast<double>(k) * dt;
+        cd s1 = c1[k], s2 = c2[k];
+        double f1 = std::exp(-tk * tk * inv_4sig2);
+        cd k1_1 = neg_i * d_tilde * s1 + neg_i * f1;
+        cd k1_2 = neg_i * d2_tilde * s2 + neg_i * rt2 * f1 * s1;
+        double tm = tk + 0.5 * dt;
+        double fm = std::exp(-tm * tm * inv_4sig2);
+        cd m1_1 = s1 + 0.5 * dt * k1_1, m1_2 = s2 + 0.5 * dt * k1_2;
+        cd k2_1 = neg_i * d_tilde * m1_1 + neg_i * fm;
+        cd k2_2 = neg_i * d2_tilde * m1_2 + neg_i * rt2 * fm * m1_1;
+        cd m2_1 = s1 + 0.5 * dt * k2_1, m2_2 = s2 + 0.5 * dt * k2_2;
+        cd k3_1 = neg_i * d_tilde * m2_1 + neg_i * fm;
+        cd k3_2 = neg_i * d2_tilde * m2_2 + neg_i * rt2 * fm * m2_1;
+        double tn = tk + dt;
+        double fn = std::exp(-tn * tn * inv_4sig2);
+        cd e1s = s1 + dt * k3_1, e2s = s2 + dt * k3_2;
+        cd k4_1 = neg_i * d_tilde * e1s + neg_i * fn;
+        cd k4_2 = neg_i * d2_tilde * e2s + neg_i * rt2 * fn * e1s;
+        c1[k + 1] = s1 + (dt / 6.0) * (k1_1 + 2.0 * k2_1 + 2.0 * k3_1 + k4_1);
+        c2[k + 1] = s2 + (dt / 6.0) * (k1_2 + 2.0 * k2_2 + 2.0 * k3_2 + k4_2);
+    }
+    std::vector<cd> dc2(nt);
+    for (std::size_t k = 0; k < nt; ++k) dc2[k] = rt2 * c2[k] - c1[k] * c1[k];
+    const cd lam = neg_i * d_tilde;
+    const cd e1 = std::exp(lam * dt);
+    const cd phi0 = (e1 - cd(1.0, 0.0)) / lam;
+    const cd phi1 = (e1 * (lam * dt - cd(1.0, 0.0)) + cd(1.0, 0.0)) / (lam * lam * dt);
+    std::vector<cd> I_tail(nt, cd(0.0, 0.0));
+    for (std::size_t k = nt - 1; k-- > 0;) {
+        cd av = std::conj(c1[k]), bv = std::conj(c1[k + 1]);
+        I_tail[k] = e1 * I_tail[k + 1] + av * phi0 + (bv - av) * phi1;
+    }
+    double norm1 = 0.0, bb = 0.0, ab = 0.0;
+    for (std::size_t k = 0; k < nt; ++k) {
+        double w = (k == 0 || k + 1 == nt) ? 0.5 * dt : dt;
+        norm1 += w * std::norm(c1[k]);
+        bb += w * std::norm(dc2[k]);
+        ab += w * (std::conj(c1[k]) * dc2[k] * I_tail[k]).real();
+    }
+    return 1.0 + ((2.0 * hbar_ueV_ps / Gam_ueV) * bb + 4.0 * ab) / (norm1 * norm1);
+}
+
 int main() {
     // T1: Eq. (S8), eta, G_crit, and Pauli f_3 (GL-64 on xi in [0, inf) via xi = tan(theta))
     const double G = 0.4155, k = 1.8, g = 0.2;
@@ -157,18 +234,30 @@ int main() {
     }
     const double f3 = (9.0 * std::pow(2.0, 20) * 27.0 / (10.0 * 64.0)) * p3_int;
 
-    // T2: Exact Lindblad steady state (weak-drive dephasing case + finite nbar U=5, F=0.8)
+    // T2: Exact Lindblad steady state + weak-drive pulsed Delteil 2019 check
     const double g2_deph = kerr_g2_lindblad(-0.4, 10.0, 1.0, 1.0, 1e-4, 5);
     const double g2_u5_f08 = kerr_g2_lindblad(0.0, 5.0, 1.0, 0.0, 0.8, 9);
+    const double hbar_ueV_ps = 6.62607015e-34 / (2.0 * kPi * 1.602176634e-19) * 1.0e18;
+    const double Gam_del = hbar_ueV_ps / 11.0;
+    const double tau_L_91 = 4.0 * std::log(2.0) * hbar_ueV_ps / 20.0;
+    const double del_p_33 = g2_pulsed_delteil(-0.75 * Gam_del, 13.0, Gam_del, 33.0, 2001);
+    const double del_p_91 = g2_pulsed_delteil(-0.75 * Gam_del, 13.0, Gam_del, tau_L_91, 2001);
 
-    // T3: Sphere-averaged g^(2)(0) at alpha=1.0 and bisection for alpha(0.5)
+    // T3: Sphere-averaged g^(2)(0) (incoherent AND coherent amplitude models) + bisection for alpha(0.5)
     const double g2_alpha1 = sphere_avg_g2(1.0, gx, gw);
+    const double g2_coh_alpha1 = sphere_coh_amp_g2(1.0, gx, gw);
     double lo = 0.5, hi = 2.0;
     for (int it = 0; it < 100; ++it) {
         double mid = 0.5 * (lo + hi);
         if (sphere_avg_g2(mid, gx, gw) > 0.5) lo = mid; else hi = mid;
     }
     const double alpha_05 = 0.5 * (lo + hi);
+    double loc = 0.2, hic = 2.0;
+    for (int it = 0; it < 100; ++it) {
+        double mid = 0.5 * (loc + hic);
+        if (sphere_coh_amp_g2(mid, gx, gw) > 0.5) loc = mid; else hic = mid;
+    }
+    const double alpha_coh_05 = 0.5 * (loc + hic);
 
     // T4: Fano-EIT ratio Eq. (11) at b=0.5, gp=gamp=Dg2=1, Oms=0.5, gs=0.01 + DSP cubic root (delta_bw=0.02)
     const double b = 0.5, gp_c = 1.0, gamp = 1.0, Dg2 = 1.0, Oms = 0.5, gs = 0.01;
@@ -201,10 +290,14 @@ int main() {
               << "  \"t1_Omega_meV\": " << Om << ",\n"
               << "  \"t1_eta\": " << eta << ",\n"
               << "  \"t1_pauli_f3\": " << f3 << ",\n"
+              << "  \"t2_delteil_pulsed_m0p75_33ps\": " << del_p_33 << ",\n"
+              << "  \"t2_delteil_pulsed_m0p75_91ps\": " << del_p_91 << ",\n"
               << "  \"t2_g2_deph_U10_gp1\": " << g2_deph << ",\n"
               << "  \"t2_g2_coh_U5_F0p8\": " << g2_u5_f08 << ",\n"
+              << "  \"t3_alpha_coh_amp_g2_0p5\": " << alpha_coh_05 << ",\n"
               << "  \"t3_alpha_g2_0p5\": " << alpha_05 << ",\n"
               << "  \"t3_g2_avg_alpha_1\": " << g2_alpha1 << ",\n"
+              << "  \"t3_g2_coh_amp_alpha_1\": " << g2_coh_alpha1 << ",\n"
               << "  \"t4_dsp_inherit_db0p02\": " << inherit << ",\n"
               << "  \"t4_dsp_x_opt_db0p02\": " << x_opt << ",\n"
               << "  \"t4_eit_ratio_b0p5\": " << eit_ratio << ",\n"

@@ -56,20 +56,27 @@ def main() -> None:
         }
     )
 
-    # AUD-02: Ohadi et al. (2026) p. 3: mode-volume reduction 30 um^3 -> 1 um^3 vs "~30" AND exciton-size wall at n=25
+    # AUD-02: Ohadi et al. (2026) p. 4 (and p. 2): V_mode 30 -> 1 um^3 gives "up to ~30" geometric gain,
+    # explicitly "bounded below by the blockade volume r_b^3" (they do NOT propose confining n=25 in 1 um^3).
     g_vol = 30.0 / 1.0
-    d_1um3 = t3["sub_um3_vs_n25_exciton"]["sphere_1um3_diameter_um"]
-    d_2r25 = t3["sub_um3_vs_n25_exciton"]["diameter_2r25_um"]
+    g_print = 30.0
+    re_aud02 = rel_err(g_vol, g_print)
+    rb3_25_50 = t3["sub_um3_vs_n25_exciton"]["rb3_25_50ueV_um3"]
+    v_r25 = t3["sub_um3_vs_n25_exciton"]["V_sphere_r25_um3"]
+    capped_gain_25_50 = 30.0 / rb3_25_50
     checked.append(
         {
             "id": "AUD-02",
-            "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 3",
-            "claim": "V_mode 30 -> 1 um^3 gives ~30x geometric U gain while raising n to 20-25",
-            "computed": d_2r25,
-            "printed": d_1um3,
-            "rel_diff": rel_err(d_2r25, d_1um3),
-            "flagged": d_2r25 > d_1um3,
-            "note": f"Geometric volume ratio 30/1={g_vol:.1f}x is exact, but a 1 um^3 sphere has diameter {d_1um3:.3f} um < 2*r_25 = {d_2r25:.3f} um (exciton-confinement wall forbids naive simultaneous 1 um^3 + n=25).",
+            "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 4 (and p. 2)",
+            "claim": "V_mode 30 -> 1 um^3 yields up to ~30x geometric gain, bounded below by the blockade volume r_b^3",
+            "computed": g_vol,
+            "printed": g_print,
+            "rel_diff": re_aud02,
+            "rb3_at_n25_50ueV_um3": rb3_25_50,
+            "V_sphere_r25_um3": v_r25,
+            "capped_gain_at_n25_50ueV": capped_gain_25_50,
+            "flagged": (re_aud02 > 0.02) or (v_r25 > rb3_25_50),
+            "note": f"Internally consistent: 30/1={g_vol:.1f}x matches '~30', and Ohadi et al. explicitly bound V_mode below by r_b^3 (they do not propose confining an n=25 exciton in 1 um^3). With our n=25 Table I |M|=2 C_6 at 50 ueV, r_b^3={rb3_25_50:.3f} um^3 exceeds the exciton sphere V(r_25)={v_r25:.3f} um^3 and caps the 30 um^3 -> r_b^3 gain at {capped_gain_25_50:.2f}x.",
         }
     )
 
@@ -263,7 +270,7 @@ def main() -> None:
         {"id": "MAN-07", "source": "Walther, Krueger, Scheel, Pohl, Phys. Rev. B 98, 165201 (2018), arXiv:1807.05896", "scope": "PDF & Table I PNG opened; microscopic C_6(n) = n^11 (c_0 + c_1 n + c_2 n^2) for 12 <= n <= 25 and n=11 Foerster resonance."},
         {"id": "MAN-08", "source": "Walther, Gruenwald, Pohl, Phys. Rev. Lett. 125, 173601 (2020), arXiv:2007.07076", "scope": "PDF & p. 3 PNG opened; microscopic Fano-EIT susceptibility Eq. (11) controlling phonon-assisted absorption background via ratio b."},
         {"id": "MAN-09", "source": "Khazali, Heshami, Simon, J. Phys. B 50, 215301 (2017), arXiv:1702.01213", "scope": "PDF opened; weak-coupling CW single-photon source proposal for n=24 in 4 um cubic Cu2O crystal, predicting g^(2)(0)=0.007."},
-        {"id": "MAN-10", "source": "Delteil et al., Nat. Mater. 18, 219-222 (2019), arXiv:1805.04020", "scope": "PDF opened; GaAs fiber-cavity polariton benchmark (A=3 um^2, E_R=3.5 meV, kappa=28 ueV, gamma_x=40 ueV, U_LP=13+/-6 ueV, g^(2)(0)=0.95+/-0.02 at 80 MHz)."},
+        {"id": "MAN-10", "source": "Delteil et al., Nat. Mater. 18, 219-222 (2019), arXiv:1805.04020v2", "scope": "PDF opened; GaAs fiber-cavity polariton benchmark (A=3 um^2, E_R=3.5 meV, kappa=28 ueV, gamma_x=40 ueV, |c_x|^2~0.6, tau_LP~11 ps, tau_L~3*tau_LP, 20 ueV monochromator, U_LP=13+/-6 ueV, pulsed g^(2)(0)=0.95+/-0.02 at Delta=-0.75*Gamma_p and >1 at Delta=0, 80 MHz)."},
         {"id": "MAN-11", "source": "Munoz-Matutano et al., Nat. Mater. 18, 213-218 (2019), doi:10.1038/s41563-019-0281-z", "scope": "Crossref-verified DOI; dispersive quantum correlations in fiber-cavity GaAs polaritons (wrong arXiv hit 1712.05149 discarded prior to extraction)."},
         {"id": "MAN-12", "source": "Minarik, Arsenault, et al. (2025), arXiv:2508.05806", "scope": "PDF opened; time-resolved Cu2O blockade dynamics for n=2-7 at 10^14-10^16 cm^-3 highlighting resonant dipolar interactions and blockade-coupled recombination."},
         {"id": "MAN-13", "source": "Brewin, Jones, Clark (2026), arXiv:2602.12466v2", "scope": "PDF opened; DFT reassignment of sub-band-gap PL defects in synthetic Cu2O to O/Cu interstitials and split Cu vacancies rather than simple vacancies."},

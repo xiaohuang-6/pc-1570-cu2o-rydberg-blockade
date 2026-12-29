@@ -3,24 +3,134 @@
   "cpp_reference": {
     "Delta": -0.4,
     "U": 10.0,
+    "delteil_pulsed_m0p75_33ps_U13": 0.8832644950574102,
+    "delteil_pulsed_m0p75_91ps_U13": 0.9620720078804836,
     "g2_analytic": 0.07316040063974098,
     "g2_coh_U5_F0p8_g2": 0.18563339792549416,
     "g2_coh_U5_F0p8_nbar": 0.46391398798491573,
     "gamma_phi": 1.0,
     "kappa": 1.0
   },
-  "delteil2019_benchmark": {
-    "Gamma_LP_zero_det_ueV": 34.0,
+  "delteil2019_pulsed_benchmark": {
+    "Delta_exp_over_Gamma_p": -0.75,
+    "Gamma_p_from_11ps_ueV": 59.8374506319006,
+    "Gamma_p_hom_0p6_ueV": 35.2,
     "U_LP_ueV": 13.0,
     "U_LP_unc_ueV": 6.0,
-    "U_over_Gamma_LP_34ueV": 0.3823529411764706,
-    "g2_kerr_broadened_54ueV": 0.9452188006482982,
-    "g2_kerr_ideal_34ueV": 0.8724528301886793,
-    "g2_measured_delteil": 0.95,
+    "direct_2d_check_m0p75_33ps": 0.883324575455263,
+    "direct_2d_cross_err": 6.008039785276864e-05,
+    "exciton_content_cx2": 0.6,
+    "g2_measured_delteil_m0p75": 0.95,
     "g2_measured_unc": 0.02,
+    "g2_measured_zero_det_qualitative": "above unity (thermal localized-exciton bath, Fig. 3b)",
     "gamma_x_ueV": 40.0,
+    "hbar_ueV_ps": 658.2119569509066,
     "kappa_ueV": 28.0,
-    "note": "With the exact H=(U/2)a^dag^2 a^2 resonant Kerr formula 1/(1+(U/Gamma)^2), Gamma_LP=34 ueV yields 0.8725 and broadened 54 ueV (with 20 ueV filter) yields 0.9452, closely matching Delteil et al.'s measured g^(2)(0)=0.95+/-0.02."
+    "monochromator_bw_ueV": 20.0,
+    "note": "Exact weak-drive pulsed single-mode Kerr model reproduces red-detuned antibunching and blue-detuned bunching (Delteil Fig. 3a). At Delta=-0.75*Gamma_p with Gamma_p=hbar/11ps=59.84 ueV and U_LP=13+/-6 ueV, tau_L=3*tau_LP=33.0 ps gives 0.8833 and transform-limited 20 ueV Gaussian (91.25 ps) gives 0.9621; at Delta=0 pure Kerr yields <1, confirming an external thermal localized-exciton bath is required for the measured bunching >1.",
+    "retracted_rev0_note": "Retracted Rev-0 zero-detuning CW evaluation with added 20 ueV cavity width (1/(1+(13/54)^2)=0.9452): arXiv:1805.04020v2 measures at Delta=-0.75*Gamma_p under pulsed excitation (monochromator sets laser pulse width, not cavity linewidth) and reports >1 at Delta=0.",
+    "sanity_U0_err": 3.5968783507200897e-11,
+    "sanity_U0_g2": 1.0000000000359688,
+    "scan_Gam11ps_tauL33ps": [
+      {
+        "Delta_over_Gamma_p": -1.0,
+        "g2_cw_U13": 0.8451341068392347,
+        "g2_pulsed_U13": 0.9030417292583808,
+        "g2_pulsed_U19": 0.8671019638332361,
+        "g2_pulsed_U7": 0.9442927566740968
+      },
+      {
+        "Delta_over_Gamma_p": -0.75,
+        "g2_cw_U13": 0.8230003369047116,
+        "g2_pulsed_U13": 0.8832644950574102,
+        "g2_pulsed_U19": 0.8377534506575998,
+        "g2_pulsed_U7": 0.9340021570804017
+      },
+      {
+        "Delta_over_Gamma_p": -0.5,
+        "g2_cw_U13": 0.805895826978225,
+        "g2_pulsed_U13": 0.8885641270835483,
+        "g2_pulsed_U19": 0.8408220011996572,
+        "g2_pulsed_U7": 0.9389062190530072
+      },
+      {
+        "Delta_over_Gamma_p": 0.0,
+        "g2_cw_U13": 0.9549275700494225,
+        "g2_pulsed_U13": 0.9852067418145957,
+        "g2_pulsed_U19": 0.9689608375132429,
+        "g2_pulsed_U7": 0.9956621624154481
+      },
+      {
+        "Delta_over_Gamma_p": 0.5,
+        "g2_cw_U13": 1.2401644484445198,
+        "g2_pulsed_U13": 1.115159308401733,
+        "g2_pulsed_U19": 1.1663000786512159,
+        "g2_pulsed_U7": 1.0622460529172066
+      }
+    ],
+    "scan_Gam11ps_tauL91p25ps": [
+      {
+        "Delta_over_Gamma_p": -1.0,
+        "g2_pulsed_U13": 0.9787692849721574,
+        "g2_pulsed_U19": 0.9713331314483746,
+        "g2_pulsed_U7": 0.987597553880705
+      },
+      {
+        "Delta_over_Gamma_p": -0.75,
+        "g2_pulsed_U13": 0.9620720078804836,
+        "g2_pulsed_U19": 0.9486881162052041,
+        "g2_pulsed_U7": 0.9778891663559618
+      },
+      {
+        "Delta_over_Gamma_p": -0.5,
+        "g2_pulsed_U13": 0.9377596738270247,
+        "g2_pulsed_U19": 0.9148422551532207,
+        "g2_pulsed_U7": 0.9642205118906328
+      },
+      {
+        "Delta_over_Gamma_p": 0.0,
+        "g2_pulsed_U13": 0.9849402584916734,
+        "g2_pulsed_U19": 0.9690298832816124,
+        "g2_pulsed_U7": 0.995525875060084
+      },
+      {
+        "Delta_over_Gamma_p": 0.5,
+        "g2_pulsed_U13": 1.0811649076943501,
+        "g2_pulsed_U19": 1.1245806206926436,
+        "g2_pulsed_U7": 1.0413497641888207
+      }
+    ],
+    "scan_Gam35p2_3tauLP": [
+      {
+        "Delta_over_Gamma_p": -1.0,
+        "g2_cw_U13": 0.756010055402338,
+        "g2_pulsed_U13": 0.8504131385180497
+      },
+      {
+        "Delta_over_Gamma_p": -0.75,
+        "g2_cw_U13": 0.7231300775049024,
+        "g2_pulsed_U13": 0.8162071004965642
+      },
+      {
+        "Delta_over_Gamma_p": -0.5,
+        "g2_cw_U13": 0.6956443625992341,
+        "g2_pulsed_U13": 0.817345903040503
+      },
+      {
+        "Delta_over_Gamma_p": 0.0,
+        "g2_cw_U13": 0.8799750007102071,
+        "g2_pulsed_U13": 0.9585010166460297
+      },
+      {
+        "Delta_over_Gamma_p": 0.5,
+        "g2_cw_U13": 1.4308612605954223,
+        "g2_pulsed_U13": 1.1915655171010369
+      }
+    ],
+    "tau_LP_reported_ps": 11.0,
+    "tau_L_3tauLP_ps": 33.0,
+    "tau_L_TL_gaussian_20ueV_ps": 91.24755243427299,
+    "tau_L_hom_3tauLP_ps": 56.09760996740681
   },
   "dephasing_scan": [
     {

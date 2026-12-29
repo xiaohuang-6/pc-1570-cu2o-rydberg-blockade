@@ -122,6 +122,14 @@ def verify_bundle(
     upb = t2["upb_discriminator"]
     require(upb is not None and upb["g2_at_UPB"] < 1e-12 and upb["Ux_UPB_imag_res"] < 1e-10, "T2 UPB root invalid")
     require(upb["g2_at_LP_resonance_Dr_minus_G"] > 0.5, "T2 UPB should fail blockade at LP resonance")
+    # Delteil 2019 pulsed benchmark checks (old CW zero-det + 20 ueV width retracted)
+    require("delteil2019_benchmark" not in t2, "T2 retracted delteil2019_benchmark key still present")
+    dp = t2["delteil2019_pulsed_benchmark"]
+    require(dp["sanity_U0_err"] < 1e-6, "T2 pulsed U=0 sanity check failed")
+    require(dp["direct_2d_cross_err"] < 1e-4, "T2 pulsed 2D quadrature cross-check failed")
+    sc33 = {round(r["Delta_over_Gamma_p"], 2): r for r in dp["scan_Gam11ps_tauL33ps"]}
+    require(sc33[-0.75]["g2_pulsed_U13"] < 1.0 and sc33[0.5]["g2_pulsed_U13"] > 1.0, "T2 pulsed Delteil sign wrong")
+    require(sc33[0.0]["g2_pulsed_U13"] < 1.0, "T2 pulsed pure Kerr at Delta=0 should be < 1")
 
     # T3 checks
     sp3 = t3["symbolic_sphere_pdf"]
@@ -130,14 +138,23 @@ def verify_bundle(
     require(sp3["exp_rb_over_rn_rad_gamma"] == "1/3", "T3 rad-gamma rb/rn exponent mismatch")
     sc3 = t3["sphere_blockade_constants"]
     require(1.0 < sc3["alpha_g2_avg_0p5"] < sc3["alpha_g2_avg_0p1"] < sc3["alpha_strict_corner_0p5"], "T3 alpha ordering violated")
+    require(0.0 < sc3["alpha_coh_amp_g2_0p5"] < sc3["alpha_g2_avg_0p5"], "T3 coh-amp alpha(0.5) ordering violated")
+    require(sc3["alpha_coh_amp_g2_0p5"] < sc3["alpha_coh_amp_g2_0p1"] < sc3["alpha_g2_avg_0p1"], "T3 coh-amp alpha(0.1) ordering violated")
     require(abs(sc3["alpha_strict_corner_0p5"] - 2.0) < 1e-12, "T3 strict alpha != 2")
-    require(0.5 < sc3["g2_avg_at_naive_R_eq_rb"] < sc3["g2_worst_corner_at_R_eq_rb"], "T3 naive R=rb avg vs worst-corner ordering violated")
+    require(0.0 < sc3["g2_coh_amp_at_naive_R_eq_rb"] < sc3["g2_avg_at_naive_R_eq_rb"] < sc3["g2_worst_corner_at_R_eq_rb"], "T3 naive R=rb model ordering violated")
+    require(0.5 < sc3["g2_avg_at_naive_R_eq_rb"], "T3 incoh naive R=rb should exceed 0.5")
     require(t3["sub_um3_vs_n25_exciton"]["exceeds_1um3_cavity"] is True, "T3 n=25 vs 1 um^3 check failed")
+    require(t3["sub_um3_vs_n25_exciton"]["rb3_25_50ueV_um3"] > t3["sub_um3_vs_n25_exciton"]["V_sphere_r25_um3"], "T3 r_b^3(n=25,50ueV) should exceed V(r_25)")
+    for row_f in t3["feasibility_atlas"]:
+        expected_src = "walther2018_table1_M2" if row_f["n"] >= 12 else "rule_of_thumb_1e-15_n11"
+        require(row_f.get("c6_source") == expected_src, f"T3 bad c6_source label for n={row_f['n']}")
     require(len(t3["c6_table1_1807"]) == 7, "T3 C6 table length mismatch")
     require(len(t3["gamma_ceilings_vdw_M2"]) == 4, "T3 gamma ceilings length mismatch")
     # Verify gamma_max decreases with n (since rb/rn ~ n^(-1/6) shrinks at fixed gamma!)
     gmaxs = [r["gamma_max_for_R_ge_2rn_ueV"] for r in t3["gamma_ceilings_vdw_M2"]]
+    gmaxs_c = [r["gamma_max_coh_amp_for_R_ge_2rn_ueV"] for r in t3["gamma_ceilings_vdw_M2"]]
     require(all(gmaxs[i] > gmaxs[i + 1] for i in range(len(gmaxs) - 1)), "T3 gamma_max monotonicity violated")
+    require(all(gmaxs_c[i] > gmaxs_c[i + 1] for i in range(len(gmaxs_c) - 1)), "T3 gamma_max coh_amp monotonicity violated")
 
     # T4 checks
     s4 = t4["symbolic"]
@@ -172,6 +189,9 @@ def verify_bundle(
         require(forbidden_keys.isdisjoint(c.keys()), f"hardcoded boolean key in {c['id']}")
         require(isinstance(c["computed"], (int, float)) and math.isfinite(c["computed"]), f"non-finite computed in {c['id']}")
         require(isinstance(c["rel_diff"], (int, float)) and math.isfinite(c["rel_diff"]), f"non-finite rel_diff in {c['id']}")
+    aud02 = [c for c in checked if c["id"] == "AUD-02"][0]
+    require(aud02["rb3_at_n25_50ueV_um3"] > aud02["V_sphere_r25_um3"], "AUD-02 r_b^3 vs V(r_25) check failed")
+    require(abs(aud02["capped_gain_at_n25_50ueV"] - 30.0 / aud02["rb3_at_n25_50ueV_um3"]) < 1e-9, "AUD-02 capped gain mismatch")
 
     # Live C++17 cross-check (if requested)
     cpp_live = run_cpp_crosscheck(repo) if run_cpp_live else cpp
@@ -195,10 +215,14 @@ def verify_bundle(
     err_t2 = max(
         abs(cpp_live["t2_g2_deph_U10_gp1"] - r2["g2_analytic"]),
         abs(cpp_live["t2_g2_coh_U5_F0p8"] - r2["g2_coh_U5_F0p8_g2"]),
+        abs(cpp_live["t2_delteil_pulsed_m0p75_33ps"] - r2["delteil_pulsed_m0p75_33ps_U13"]),
+        abs(cpp_live["t2_delteil_pulsed_m0p75_91ps"] - r2["delteil_pulsed_m0p75_91ps_U13"]),
     )
     err_t3 = max(
         abs(cpp_live["t3_g2_avg_alpha_1"] - r3["g2_avg_alpha_1"]),
         abs(cpp_live["t3_alpha_g2_0p5"] - r3["alpha_g2_0p5"]),
+        abs(cpp_live["t3_g2_coh_amp_alpha_1"] - r3["g2_coh_amp_alpha_1"]),
+        abs(cpp_live["t3_alpha_coh_amp_g2_0p5"] - r3["alpha_coh_amp_g2_0p5"]),
     )
     err_t4 = max(
         abs(cpp_live["t4_eit_ratio_b0p5"] - r4["eit_ratio"]),

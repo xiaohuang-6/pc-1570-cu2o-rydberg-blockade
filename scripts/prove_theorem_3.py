@@ -61,9 +61,10 @@ def sphere_pair_pdf_proof() -> dict:
 
 
 def sphere_avg_g2_mp(alpha_ratio: mp.mpf) -> mp.mpf:
-    """Exact spatial average of resonant two-exciton leakage over a uniform sphere:
-    <g^(2)(0)>_geom = int_0^2 p(s) / (1 + (alpha / s)^12) ds
-    where alpha = r_b / R = (C6 / gamma_eff)^(1/6) / R, matching the exact H=(U/2)a^dag^2 a^2
+    """Incoherent pair-position average of resonant two-exciton leakage over a uniform sphere:
+    <g^(2)(0)>_incoh = int_0^2 p(s) / (1 + (alpha / s)^12) ds
+    appropriate when exciton pair positions vary quasi-statically / dephase between shots.
+    Here alpha = r_b / R = (C6 / gamma_eff)^(1/6) / R, matching the exact H=(U/2)a^dag^2 a^2
     resonant Kerr law g^(2)(0) = 1 / (1 + (V(r) / gamma_eff)^2).
     """
     a12 = alpha_ratio**12
@@ -76,16 +77,45 @@ def sphere_avg_g2_mp(alpha_ratio: mp.mpf) -> mp.mpf:
     return mp.quad(integrand, [0, mp.mpf("0.25"), mp.mpf("0.75"), mp.mpf("1.5"), 2])
 
 
-def solve_alpha_for_g2(target: mp.mpf) -> mp.mpf:
-    """Bisection for alpha = r_b / R such that sphere_avg_g2_mp(alpha) = target."""
-    lo = mp.mpf("0.3")
+def sphere_coh_amp_g2_mp(alpha_ratio: mp.mpf) -> mp.mpf:
+    """Coherent single-mode amplitude average over a uniform sphere:
+    A2_bar(alpha) = int_0^2 p(s) / (1 + i*(alpha / s)^6) ds
+                  = int_0^2 p(s) * (s^12 - i*alpha^6*s^6) / (s^12 + alpha^12) ds,
+    g^(2)_coh_amp(0; alpha) = |A2_bar(alpha)|^2.
+    Appropriate when both excitons remain phase-coherent in a single spatially uniform mode
+    (strictly <= <g^(2)(0)>_incoh by Cauchy-Schwarz / Jensen's inequality).
+    """
+    a6 = alpha_ratio**6
+    a12 = a6**2
+
+    def int_re(s):
+        p = 3 * s**2 - mp.mpf(9) / 4 * s**3 + mp.mpf(3) / 16 * s**5
+        s12 = s**12
+        return p * s12 / (s12 + a12)
+
+    def int_im(s):
+        p = 3 * s**2 - mp.mpf(9) / 4 * s**3 + mp.mpf(3) / 16 * s**5
+        s6 = s**6
+        s12 = s6**2
+        return p * (-a6 * s6) / (s12 + a12)
+
+    re_v = mp.quad(int_re, [0, mp.mpf("0.25"), mp.mpf("0.75"), mp.mpf("1.5"), 2])
+    im_v = mp.quad(int_im, [0, mp.mpf("0.25"), mp.mpf("0.75"), mp.mpf("1.5"), 2])
+    return re_v**2 + im_v**2
+
+
+def solve_alpha_for_g2(target: mp.mpf, fn=sphere_avg_g2_mp) -> mp.mpf:
+    """Bisection for alpha = r_b / R such that fn(alpha) = target."""
+    lo = mp.mpf("0.2")
     hi = mp.mpf("4.0")
     for _ in range(120):
         mid = (lo + hi) / 2
-        if sphere_avg_g2_mp(mid) > target:
+        if fn(mid) > target:
             lo = mid
         else:
             hi = mid
+        if hi - lo < mp.mpf("1e-25"):
+            break
     return (lo + hi) / 2
 
 
@@ -117,18 +147,26 @@ def main() -> None:
         c2 = arb(ch["c2_t"]) / arb(1000)
         return (arb(n) ** 11) * (c0 + c1 * arb(n) + c2 * (arb(n) ** 2)) * h_mHz_to_meV
 
-    # Compute exact alpha = r_b / R thresholds for sphere-averaged <g^(2)(0)>_geom
-    alpha_05 = solve_alpha_for_g2(mp.mpf("0.5"))
-    alpha_01 = solve_alpha_for_g2(mp.mpf("0.1"))
+    # Compute exact alpha = r_b / R thresholds for BOTH spatial-averaging models:
+    #  (A) Incoherent pair-position average: <g^(2)(0)>_incoh = int p(s) |A2(s)|^2 ds
+    #  (B) Coherent single-mode amplitude average: g^(2)_coh_amp = |int p(s) A2(s) ds|^2
+    #  (C) Strict opposite-pole corner bound (s = 2): alpha_strict = 2.0
+    alpha_05 = solve_alpha_for_g2(mp.mpf("0.5"), sphere_avg_g2_mp)
+    alpha_01 = solve_alpha_for_g2(mp.mpf("0.1"), sphere_avg_g2_mp)
+    alpha_coh_05 = solve_alpha_for_g2(mp.mpf("0.5"), sphere_coh_amp_g2_mp)
+    alpha_coh_01 = solve_alpha_for_g2(mp.mpf("0.1"), sphere_coh_amp_g2_mp)
     # Strict zero-leakage corner bound (max r_12 = 2R): V(2R) >= gamma_eff => r_b / R >= 2.0 (V_mode <= V_b / 8!)
     alpha_strict_05 = mp.mpf(2)
-    # Naive V_mode = V_b gives R = r_b => alpha = 1.0; evaluate actual <g^(2)(0)>_geom at alpha = 1.0!
+    # Naive V_mode = V_b gives R = r_b => alpha = 1.0; evaluate both models at alpha = 1.0!
     g2_at_naive_alpha_1 = sphere_avg_g2_mp(mp.mpf(1))
+    g2_coh_amp_at_naive_alpha_1 = sphere_coh_amp_g2_mp(mp.mpf(1))
     # Strict worst-case corner g2 at R = r_b (alpha = 1): 1 / (1 + 1 / 2^12) = 4096/4097
     g2_worst_corner_alpha_1 = mp.mpf(1) / (1 + mp.mpf(1) / mp.mpf(2**12))
     # Volume ratio (R_max(g2<0.5) / r_b)^3 = alpha_05^-3
     vol_factor_05 = float(alpha_05 ** (-3))
     vol_factor_01 = float(alpha_01 ** (-3))
+    vol_factor_coh_05 = float(alpha_coh_05 ** (-3))
+    vol_factor_coh_01 = float(alpha_coh_01 ** (-3))
 
     # Build Table I C6(n) comparison for n = 12..25 (validity range stated in 1807.05896)
     c6_table = []
@@ -170,34 +208,42 @@ def main() -> None:
         beta_lo = beta7_ueV_um3 * ((arb(n) / arb(7)) ** arb("2.6"))
         beta_hi = beta7_ueV_um3 * ((arb(n) / arb(7)) ** arb("6.2"))
         # For g^(2)(0) < 0.5 at resonant single-mode Kerr: U_1 / gamma >= 1.0 => V_max = beta / (4 * gamma)
+        # Compare with microscopic sphere-averaged blockade volume (Table I |M|=2 for n>=12; 1e-15*n^11 rule of thumb for n<12)
+        if n >= 12:
+            c6_source = "walther2018_table1_M2"
+            C6_meV_n = C6_channel_meV_um6(np_channels[0], n)
+        else:
+            c6_source = "rule_of_thumb_1e-15_n11"
+            C6_meV_n = arb("1e-15") * (arb(n) ** 11)
         row_g = {}
         for g_ueV in [10.0, 50.0, 100.0, 500.0]:
             ga = arb(str(g_ueV))
             Vmax_emp = beta_c / (arb(4) * ga)
             Vmax_lo = beta_lo / (arb(4) * ga)
             Vmax_hi = beta_hi / (arb(4) * ga)
-            # Compare with microscopic sphere-averaged blockade volume (using C6_M2 for n>=12, else rule)
-            if n >= 12:
-                C6_meV = C6_channel_meV_um6(np_channels[0], n)
-            else:
-                C6_meV = arb("1e-15") * (arb(n) ** 11)
-            rb_um = (C6_meV / (ga * arb("1e-3"))) ** (arb(1) / arb(6))
+            rb_um = (C6_meV_n / (ga * arb("1e-3"))) ** (arb(1) / arb(6))
             R_max_g2_05 = rb_um / arb(mp.nstr(alpha_05, 40))
             V_max_vdw_um3 = arb(4) * arb.pi() / arb(3) * (R_max_g2_05**3)
+            R_max_coh_g2_05 = rb_um / arb(mp.nstr(alpha_coh_05, 40))
+            V_max_vdw_coh_um3 = arb(4) * arb.pi() / arb(3) * (R_max_coh_g2_05**3)
             window_open = bool((R_max_g2_05 - arb(2) * rn_um).lower() > arb(0))
             row_g[f"gamma_{int(g_ueV)}ueV"] = {
                 "Vmax_emp_central_um3": arb_mid(Vmax_emp, 12),
                 "Vmax_emp_lo_um3": arb_mid(Vmax_lo, 12),
                 "Vmax_emp_hi_um3": arb_mid(Vmax_hi, 12),
                 "rb_um": arb_mid(rb_um, 12),
+                "rb_cubed_um3": arb_mid(rb_um**3, 12),
                 "R_max_g2_05_um": arb_mid(R_max_g2_05, 12),
                 "V_max_vdw_g2_05_um3": arb_mid(V_max_vdw_um3, 12),
+                "R_max_coh_amp_g2_05_um": arb_mid(R_max_coh_g2_05, 12),
+                "V_max_vdw_coh_amp_g2_05_um3": arb_mid(V_max_vdw_coh_um3, 12),
                 "window_open_Rmax_gt_2rn": window_open,
                 "required_Q_at_2p17eV": arb_mid(arb("2.17e6") / ga, 12),
             }
         feasibility_emp.append(
             {
                 "n": n,
+                "c6_source": c6_source,
                 "rn_um": arb_mid(rn_um, 14),
                 "diameter_2rn_um": arb_mid(arb(2) * rn_um, 14),
                 "V_sphere_rn_um3": arb_mid(V_min_conf_um3, 14),
@@ -224,6 +270,7 @@ def main() -> None:
         wall_by_gamma.append({"gamma_ueV": g_ueV, "Rmax_over_2rn": ratios})
 
     # Exact maximum linewidth gamma_max_ueV allowing R_max(g2<0.5) >= 2 * r_n (and >= r_n!) at n = 12, 15, 20, 25
+    # Reported for BOTH incoherent pair-position average and coherent single-mode amplitude average.
     gamma_ceilings = []
     for n in [12, 15, 20, 25]:
         C6_meV = C6_channel_meV_um6(np_channels[0], n)
@@ -232,6 +279,7 @@ def main() -> None:
         R_min_2 = arb(2) * rn_um
         g_max_1_ueV = C6_meV / ((arb(mp.nstr(alpha_05, 40)) * R_min_1) ** 6) * arb(1000)
         g_max_2_ueV = C6_meV / ((arb(mp.nstr(alpha_05, 40)) * R_min_2) ** 6) * arb(1000)
+        g_max_2_coh_ueV = C6_meV / ((arb(mp.nstr(alpha_coh_05, 40)) * R_min_2) ** 6) * arb(1000)
         gamma_rad_ueV = h_meV_THz * arb(28) / (arb(n) ** 3) * arb(1000)
         gamma_ceilings.append(
             {
@@ -239,14 +287,19 @@ def main() -> None:
                 "gamma_rad_ueV": arb_mid(gamma_rad_ueV, 12),
                 "gamma_max_for_R_ge_rn_ueV": arb_mid(g_max_1_ueV, 12),
                 "gamma_max_for_R_ge_2rn_ueV": arb_mid(g_max_2_ueV, 12),
+                "gamma_max_coh_amp_for_R_ge_2rn_ueV": arb_mid(g_max_2_coh_ueV, 12),
                 "Q_min_for_R_ge_2rn": arb_mid(arb("2.17e6") / g_max_2_ueV, 12),
+                "Q_min_coh_amp_for_R_ge_2rn": arb_mid(arb("2.17e6") / g_max_2_coh_ueV, 12),
                 "rad_beats_2rn_wall": bool((g_max_2_ueV - gamma_rad_ueV).lower() > arb(0)),
             }
         )
 
-    # Check Ohadi 2026 sub-um^3 micropillar note against 2*r_25:
+    # Check Ohadi 2026 blockade-volume bound r_b^3 at n=25, gamma=50 ueV vs 1 um^3 and exciton sphere V(r_25):
     r25_um_val = arb_mid(arb("0.5") * a0_um * (arb(3) * arb(25) ** 2 - arb(2)), 14)
     sphere_1um3_R = arb_mid((arb(3) / (arb(4) * arb.pi())) ** (arb(1) / arb(3)), 14)
+    C6_25_meV = C6_channel_meV_um6(np_channels[0], 25)
+    rb_25_50ueV = (C6_25_meV / arb("0.05")) ** (arb(1) / arb(6))
+    rb3_25_50ueV = rb_25_50ueV**3
 
     # Reference check for Khazali et al. 2017 (1702.01213): n=24, Gamma(24) = 28*24^-3 THz
     g24_GHz = arb_mid(arb(28000) / (arb(24) ** 3), 14)
@@ -259,11 +312,17 @@ def main() -> None:
         "sphere_blockade_constants": {
             "alpha_g2_avg_0p5": float(mp.nstr(alpha_05, 17)),
             "alpha_g2_avg_0p1": float(mp.nstr(alpha_01, 17)),
+            "alpha_coh_amp_g2_0p5": float(mp.nstr(alpha_coh_05, 17)),
+            "alpha_coh_amp_g2_0p1": float(mp.nstr(alpha_coh_01, 17)),
             "alpha_strict_corner_0p5": float(mp.nstr(alpha_strict_05, 17)),
             "vol_factor_avg_0p5_over_naive_VB": vol_factor_05,
             "vol_factor_avg_0p1_over_naive_VB": vol_factor_01,
+            "vol_factor_coh_amp_0p5_over_naive_VB": vol_factor_coh_05,
+            "vol_factor_coh_amp_0p1_over_naive_VB": vol_factor_coh_01,
             "g2_avg_at_naive_R_eq_rb": float(mp.nstr(g2_at_naive_alpha_1, 17)),
+            "g2_coh_amp_at_naive_R_eq_rb": float(mp.nstr(g2_coh_amp_at_naive_alpha_1, 17)),
             "g2_worst_corner_at_R_eq_rb": float(mp.nstr(g2_worst_corner_alpha_1, 17)),
+            "model_dependence_note": "Incoherent pair-position average <|A2|^2> applies to quasi-static/dephased pairs (conservative); coherent single-mode projection |<A2>|^2 applies to phase-coherent pairs in a uniform mode (strictly smaller by Cauchy-Schwarz); opposite-pole s=2 gives the strict worst-case corner bound.",
         },
         "sub_um3_vs_n25_exciton": {
             "r25_um": r25_um_val,
@@ -271,6 +330,8 @@ def main() -> None:
             "sphere_1um3_radius_um": sphere_1um3_R,
             "sphere_1um3_diameter_um": 2.0 * sphere_1um3_R,
             "V_sphere_r25_um3": arb_mid(arb(4) * arb.pi() / arb(3) * (arb(str(r25_um_val)) ** 3), 14),
+            "rb_25_50ueV_um": arb_mid(rb_25_50ueV, 14),
+            "rb3_25_50ueV_um3": arb_mid(rb3_25_50ueV, 14),
             "exceeds_1um3_cavity": (2.0 * r25_um_val) > (2.0 * sphere_1um3_R),
         },
         "khazali_n24_check": {
@@ -288,10 +349,12 @@ def main() -> None:
             "alpha_test": 1.0,
             "g2_avg_alpha_1": float(mp.nstr(g2_at_naive_alpha_1, 17)),
             "alpha_g2_0p5": float(mp.nstr(alpha_05, 17)),
+            "g2_coh_amp_alpha_1": float(mp.nstr(g2_coh_amp_at_naive_alpha_1, 17)),
+            "alpha_coh_amp_g2_0p5": float(mp.nstr(alpha_coh_05, 17)),
         },
     }
     Path("data/results_t3.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"T3 DONE | alpha(0.5)={out['sphere_blockade_constants']['alpha_g2_avg_0p5']:.5f} (g2@naive R=rb = {out['sphere_blockade_constants']['g2_avg_at_naive_R_eq_rb']:.5f}) | 2*r25={2*r25_um_val:.3f} um vs D(1um3)={2*sphere_1um3_R:.3f} um | g_max(n=25,2rn)={gamma_ceilings[-1]['gamma_max_for_R_ge_2rn_ueV']:.2f} ueV")
+    print(f"T3 DONE | incoh: alpha(0.5)={out['sphere_blockade_constants']['alpha_g2_avg_0p5']:.5f} g2@1={out['sphere_blockade_constants']['g2_avg_at_naive_R_eq_rb']:.5f} | coh_amp: alpha(0.5)={out['sphere_blockade_constants']['alpha_coh_amp_g2_0p5']:.5f} g2@1={out['sphere_blockade_constants']['g2_coh_amp_at_naive_R_eq_rb']:.5f} | rb3(25,50)={out['sub_um3_vs_n25_exciton']['rb3_25_50ueV_um3']:.3f} um3")
 
 
 if __name__ == "__main__":

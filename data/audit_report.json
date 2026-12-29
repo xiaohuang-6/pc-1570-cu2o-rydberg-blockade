@@ -11,14 +11,17 @@
       "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 2"
     },
     {
-      "claim": "V_mode 30 -> 1 um^3 gives ~30x geometric U gain while raising n to 20-25",
-      "computed": 2.0666682,
-      "flagged": true,
+      "V_sphere_r25_um3": 4.6217972868699,
+      "capped_gain_at_n25_50ueV": 2.713767538773904,
+      "claim": "V_mode 30 -> 1 um^3 yields up to ~30x geometric gain, bounded below by the blockade volume r_b^3",
+      "computed": 30.0,
+      "flagged": false,
       "id": "AUD-02",
-      "note": "Geometric volume ratio 30/1=30.0x is exact, but a 1 um^3 sphere has diameter 1.241 um < 2*r_25 = 2.067 um (exciton-confinement wall forbids naive simultaneous 1 um^3 + n=25).",
-      "printed": 1.2407009817988,
-      "rel_diff": 0.6657262550108503,
-      "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 3"
+      "note": "Internally consistent: 30/1=30.0x matches '~30', and Ohadi et al. explicitly bound V_mode below by r_b^3 (they do not propose confining an n=25 exciton in 1 um^3). With our n=25 Table I |M|=2 C_6 at 50 ueV, r_b^3=11.055 um^3 exceeds the exciton sphere V(r_25)=4.622 um^3 and caps the 30 um^3 -> r_b^3 gain at 2.71x.",
+      "printed": 30.0,
+      "rb3_at_n25_50ueV_um3": 11.054742004009,
+      "rel_diff": 0.0,
+      "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 4 (and p. 2)"
     },
     {
       "claim": "100 uJ/cm^2 at n=4 yields rho = 5.7e3 um^-3",
@@ -123,9 +126,9 @@
   ],
   "counts": {
     "checked_by_calculation": 12,
-    "flagged": 9,
+    "flagged": 8,
     "manual_reading_only": 17,
-    "unflagged": 3
+    "unflagged": 4
   },
   "manual_reading_only": [
     {
@@ -175,8 +178,8 @@
     },
     {
       "id": "MAN-10",
-      "scope": "PDF opened; GaAs fiber-cavity polariton benchmark (A=3 um^2, E_R=3.5 meV, kappa=28 ueV, gamma_x=40 ueV, U_LP=13+/-6 ueV, g^(2)(0)=0.95+/-0.02 at 80 MHz).",
-      "source": "Delteil et al., Nat. Mater. 18, 219-222 (2019), arXiv:1805.04020"
+      "scope": "PDF opened; GaAs fiber-cavity polariton benchmark (A=3 um^2, E_R=3.5 meV, kappa=28 ueV, gamma_x=40 ueV, |c_x|^2~0.6, tau_LP~11 ps, tau_L~3*tau_LP, 20 ueV monochromator, U_LP=13+/-6 ueV, pulsed g^(2)(0)=0.95+/-0.02 at Delta=-0.75*Gamma_p and >1 at Delta=0, 80 MHz).",
+      "source": "Delteil et al., Nat. Mater. 18, 219-222 (2019), arXiv:1805.04020v2"
     },
     {
       "id": "MAN-11",

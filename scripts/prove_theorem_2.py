@@ -377,14 +377,149 @@ def main() -> None:
                 upb_case = find_upb_root(2.0, 1.0, 1.0, grid_vals[i + 1], grid_vals[i])
                 break
 
-    # Delteil et al. 2019 (arXiv:1805.04020) GaAs benchmark:
-    # ER = 3.5 meV, kappa = 28 ueV, gamma_x = 40 ueV, at zero detuning Gamma_LP = (28+40)/2 = 34 ueV
-    # Exact Kerr resonant formula for H = (U/2) a^dag^2 a^2: g2(0) = 1 / (1 + (U/Gamma)^2)
-    U_del = arb("13")
-    Gam_del = arb("34")
-    g2_delteil_coh = arb(1) / (arb(1) + (U_del / Gam_del) ** 2)
-    U_over_G_del = arb("13") / arb("34")
-    g2_delteil_20uev_filter = arb(1) / (arb(1) + (U_del / arb("54")) ** 2)
+    # Delteil et al. 2019 (arXiv:1805.04020v2) GaAs fiber-cavity benchmark — exact weak-drive PULSED Kerr model.
+    # Sign convention: Delteil defines Delta_Delteil = hbar*omega_L0 - E_LP (red detuning is negative).
+    # In our rotating-frame Hamiltonian H = Delta_rot a^dag a + (U/2) a^dag^2 a^2 + F(t)(a + a^dag),
+    # Delta_rot = E_LP - hbar*omega_L0 = -Delta_Delteil, so red detuning corresponds to Delta_rot > 0 for U > 0.
+    # Integrated pulsed HBT correlation (Methods):
+    #   dc1/dt = -i*(Delta_rot - i*Gamma_p/2)/hbar * c1 - i*F(t)
+    #   dc2/dt = -i*(2*Delta_rot + U - i*Gamma_p)/hbar * c2 - i*sqrt(2)*F(t)*c1
+    #   delta_c2(t) = sqrt(2)*c2(t) - c1(t)^2  (identically 0 for U = 0!)
+    #   g2_int[0] = 1 + [(2*hbar/Gamma_p) int |delta_c2|^2 dt + 4 Re int conj(c1) delta_c2 I_tail dt] / (int |c1|^2 dt)^2
+    #   where I_tail(t) = int_t^inf conj(c1(s)) exp(-i*d_tilde*(s-t)) ds.
+    h_J_s = arb("6.62607015e-34")
+    e_C = arb("1.602176634e-19")
+    hbar_ueV_ps = arb_mid((h_J_s / (arb(2) * arb.pi() * e_C)) * arb("1e18"), 16)
+
+    def g2_cw_delteil(d_delteil_ueV: float, U_ueV: float, Gam_ueV: float) -> float:
+        d_rot = -d_delteil_ueV
+        return float((d_rot**2 + 0.25 * Gam_ueV**2) / ((d_rot + 0.5 * U_ueV) ** 2 + 0.25 * Gam_ueV**2))
+
+    def g2_pulsed_delteil(d_delteil_ueV: float, U_ueV: float, Gam_ueV: float, tau_L_fwhm_ps: float, nt: int = 2001) -> float:
+        d_rot = -d_delteil_ueV
+        sigma_t = tau_L_fwhm_ps / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+        tau_p = hbar_ueV_ps / Gam_ueV
+        T = max(6.5 * sigma_t, 9.0 * tau_p)
+        t = np.linspace(-T, T, nt)
+        dt = float(t[1] - t[0])
+        d_tilde = (d_rot - 0.5j * Gam_ueV) / hbar_ueV_ps
+        d2_tilde = (2.0 * d_rot + U_ueV - 1.0j * Gam_ueV) / hbar_ueV_ps
+        inv_4sig2 = 1.0 / (4.0 * sigma_t**2)
+        c1 = np.zeros(nt, dtype=np.complex128)
+        c2 = np.zeros(nt, dtype=np.complex128)
+        for k in range(nt - 1):
+            tk = float(t[k])
+            s1, s2 = c1[k], c2[k]
+            f1 = np.exp(-(tk * tk) * inv_4sig2)
+            k1_1 = -1j * d_tilde * s1 - 1j * f1
+            k1_2 = -1j * d2_tilde * s2 - 1j * np.sqrt(2.0) * f1 * s1
+            tm = tk + 0.5 * dt
+            fm = np.exp(-(tm * tm) * inv_4sig2)
+            m1_1, m1_2 = s1 + 0.5 * dt * k1_1, s2 + 0.5 * dt * k1_2
+            k2_1 = -1j * d_tilde * m1_1 - 1j * fm
+            k2_2 = -1j * d2_tilde * m1_2 - 1j * np.sqrt(2.0) * fm * m1_1
+            m2_1, m2_2 = s1 + 0.5 * dt * k2_1, s2 + 0.5 * dt * k2_2
+            k3_1 = -1j * d_tilde * m2_1 - 1j * fm
+            k3_2 = -1j * d2_tilde * m2_2 - 1j * np.sqrt(2.0) * fm * m2_1
+            tn = tk + dt
+            fn = np.exp(-(tn * tn) * inv_4sig2)
+            e1_s, e2_s = s1 + dt * k3_1, s2 + dt * k3_2
+            k4_1 = -1j * d_tilde * e1_s - 1j * fn
+            k4_2 = -1j * d2_tilde * e2_s - 1j * np.sqrt(2.0) * fn * e1_s
+            c1[k + 1] = s1 + (dt / 6.0) * (k1_1 + 2.0 * k2_1 + 2.0 * k3_1 + k4_1)
+            c2[k + 1] = s2 + (dt / 6.0) * (k1_2 + 2.0 * k2_2 + 2.0 * k3_2 + k4_2)
+        dc2 = np.sqrt(2.0) * c2 - c1**2
+        norm1 = float(np.trapezoid(np.abs(c1) ** 2, t))
+        e1 = np.exp(-1j * d_tilde * dt)
+        lam = -1j * d_tilde
+        phi0 = (e1 - 1.0) / lam
+        phi1 = (e1 * (lam * dt - 1.0) + 1.0) / (lam * lam * dt)
+        I_tail = np.zeros(nt, dtype=np.complex128)
+        for k in range(nt - 2, -1, -1):
+            a_v = np.conj(c1[k])
+            b_v = np.conj(c1[k + 1])
+            I_tail[k] = e1 * I_tail[k + 1] + a_v * phi0 + (b_v - a_v) * phi1
+        term_bb = (2.0 * hbar_ueV_ps / Gam_ueV) * float(np.trapezoid(np.abs(dc2) ** 2, t))
+        term_ab = 4.0 * float(np.real(np.trapezoid(np.conj(c1) * dc2 * I_tail, t)))
+        return float(1.0 + (term_bb + term_ab) / (norm1 * norm1))
+
+    def g2_pulsed_delteil_2d_check(d_delteil_ueV: float, U_ueV: float, Gam_ueV: float, tau_L_fwhm_ps: float, nt: int = 321) -> float:
+        d_rot = -d_delteil_ueV
+        sigma_t = tau_L_fwhm_ps / (2.0 * np.sqrt(2.0 * np.log(2.0)))
+        tau_p = hbar_ueV_ps / Gam_ueV
+        T = max(6.0 * sigma_t, 8.0 * tau_p)
+        t = np.linspace(-T, T, nt)
+        dt = float(t[1] - t[0])
+        d_tilde = (d_rot - 0.5j * Gam_ueV) / hbar_ueV_ps
+        d2_tilde = (2.0 * d_rot + U_ueV - 1.0j * Gam_ueV) / hbar_ueV_ps
+        inv_4sig2 = 1.0 / (4.0 * sigma_t**2)
+        c1 = np.zeros(nt, dtype=np.complex128)
+        c2 = np.zeros(nt, dtype=np.complex128)
+        for k in range(nt - 1):
+            tk = float(t[k])
+            s1, s2 = c1[k], c2[k]
+            f1 = np.exp(-(tk * tk) * inv_4sig2)
+            k1_1 = -1j * d_tilde * s1 - 1j * f1
+            k1_2 = -1j * d2_tilde * s2 - 1j * np.sqrt(2.0) * f1 * s1
+            tm = tk + 0.5 * dt
+            fm = np.exp(-(tm * tm) * inv_4sig2)
+            m1_1, m1_2 = s1 + 0.5 * dt * k1_1, s2 + 0.5 * dt * k1_2
+            k2_1 = -1j * d_tilde * m1_1 - 1j * fm
+            k2_2 = -1j * d2_tilde * m1_2 - 1j * np.sqrt(2.0) * fm * m1_1
+            m2_1, m2_2 = s1 + 0.5 * dt * k2_1, s2 + 0.5 * dt * k2_2
+            k3_1 = -1j * d_tilde * m2_1 - 1j * fm
+            k3_2 = -1j * d2_tilde * m2_2 - 1j * np.sqrt(2.0) * fm * m2_1
+            tn = tk + dt
+            fn = np.exp(-(tn * tn) * inv_4sig2)
+            e1_s, e2_s = s1 + dt * k3_1, s2 + dt * k3_2
+            k4_1 = -1j * d_tilde * e1_s - 1j * fn
+            k4_2 = -1j * d2_tilde * e2_s - 1j * np.sqrt(2.0) * fn * e1_s
+            c1[k + 1] = s1 + (dt / 6.0) * (k1_1 + 2.0 * k2_1 + 2.0 * k3_1 + k4_1)
+            c2[k + 1] = s2 + (dt / 6.0) * (k1_2 + 2.0 * k2_2 + 2.0 * k3_2 + k4_2)
+        dc2 = np.sqrt(2.0) * c2 - c1**2
+        dt_mat = t[None, :] - t[:, None]
+        mask = (dt_mat >= 0).astype(float)
+        np.fill_diagonal(mask, 0.5)
+        prop = np.where(dt_mat >= 0, np.exp(-1j * d_tilde * np.maximum(dt_mat, 0.0)), 0.0)
+        G2 = np.abs(c1[:, None] * c1[None, :] + dc2[:, None] * prop) ** 2
+        num_2d = 2.0 * float(np.sum(G2 * mask)) * dt * dt
+        den_2d = float(np.trapezoid(np.abs(c1) ** 2, t)) ** 2
+        return num_2d / den_2d
+
+    Gam_11ps = hbar_ueV_ps / 11.0  # 59.8375 ueV from reported tau_LP = hbar / Gamma_p approx 11 ps
+    Gam_hom_0p6 = 0.4 * 28.0 + 0.6 * 40.0  # 35.2 ueV homogeneous weighted linewidth at |c_x|^2 = 0.6
+    tau_L_3tauLP = 33.0  # p. 4: pulse width tau_L approx 3 * tau_LP
+    tau_L_TL_20ueV = float(4.0 * np.log(2.0) * hbar_ueV_ps / 20.0)  # 91.246 ps transform-limited Gaussian 20 ueV FWHM
+    tau_L_hom_3tau = 3.0 * hbar_ueV_ps / Gam_hom_0p6
+
+    sanity_u0 = g2_pulsed_delteil(-0.75 * Gam_11ps, 0.0, Gam_11ps, tau_L_3tauLP)
+    g2_check_33 = g2_pulsed_delteil(-0.75 * Gam_11ps, 13.0, Gam_11ps, tau_L_3tauLP)
+    g2_check_33_2d = g2_pulsed_delteil_2d_check(-0.75 * Gam_11ps, 13.0, Gam_11ps, tau_L_3tauLP)
+    det_fracs = [-1.0, -0.75, -0.5, 0.0, 0.5]
+
+    scan_11ps_33ps = []
+    scan_11ps_91ps = []
+    scan_hom35p2_3tau = []
+    for frac in det_fracs:
+        scan_11ps_33ps.append({
+            "Delta_over_Gamma_p": frac,
+            "g2_cw_U13": g2_cw_delteil(frac * Gam_11ps, 13.0, Gam_11ps),
+            "g2_pulsed_U7": g2_pulsed_delteil(frac * Gam_11ps, 7.0, Gam_11ps, tau_L_3tauLP),
+            "g2_pulsed_U13": g2_pulsed_delteil(frac * Gam_11ps, 13.0, Gam_11ps, tau_L_3tauLP),
+            "g2_pulsed_U19": g2_pulsed_delteil(frac * Gam_11ps, 19.0, Gam_11ps, tau_L_3tauLP),
+        })
+        scan_11ps_91ps.append({
+            "Delta_over_Gamma_p": frac,
+            "g2_pulsed_U7": g2_pulsed_delteil(frac * Gam_11ps, 7.0, Gam_11ps, tau_L_TL_20ueV),
+            "g2_pulsed_U13": g2_pulsed_delteil(frac * Gam_11ps, 13.0, Gam_11ps, tau_L_TL_20ueV),
+            "g2_pulsed_U19": g2_pulsed_delteil(frac * Gam_11ps, 19.0, Gam_11ps, tau_L_TL_20ueV),
+        })
+        scan_hom35p2_3tau.append({
+            "Delta_over_Gamma_p": frac,
+            "g2_cw_U13": g2_cw_delteil(frac * Gam_hom_0p6, 13.0, Gam_hom_0p6),
+            "g2_pulsed_U13": g2_pulsed_delteil(frac * Gam_hom_0p6, 13.0, Gam_hom_0p6, tau_L_hom_3tau),
+        })
+    g2_91_m0p75_u13 = scan_11ps_91ps[1]["g2_pulsed_U13"]
 
     out = {
         "schema": "pc-1570-t2/1",
@@ -404,18 +539,33 @@ def main() -> None:
         "dephasing_scan": deph_scan,
         "nbar_breakdown_U5": nbar_breakdown,
         "upb_discriminator": upb_case,
-        "delteil2019_benchmark": {
+        "delteil2019_pulsed_benchmark": {
+            "hbar_ueV_ps": hbar_ueV_ps,
             "U_LP_ueV": 13.0,
             "U_LP_unc_ueV": 6.0,
             "kappa_ueV": 28.0,
             "gamma_x_ueV": 40.0,
-            "Gamma_LP_zero_det_ueV": 34.0,
-            "g2_measured_delteil": 0.95,
+            "exciton_content_cx2": 0.6,
+            "tau_LP_reported_ps": 11.0,
+            "Gamma_p_from_11ps_ueV": Gam_11ps,
+            "Gamma_p_hom_0p6_ueV": Gam_hom_0p6,
+            "monochromator_bw_ueV": 20.0,
+            "tau_L_3tauLP_ps": tau_L_3tauLP,
+            "tau_L_TL_gaussian_20ueV_ps": tau_L_TL_20ueV,
+            "tau_L_hom_3tauLP_ps": tau_L_hom_3tau,
+            "Delta_exp_over_Gamma_p": -0.75,
+            "g2_measured_delteil_m0p75": 0.95,
             "g2_measured_unc": 0.02,
-            "g2_kerr_ideal_34ueV": arb_mid(g2_delteil_coh, 16),
-            "g2_kerr_broadened_54ueV": arb_mid(g2_delteil_20uev_filter, 16),
-            "U_over_Gamma_LP_34ueV": arb_mid(U_over_G_del, 16),
-            "note": "With the exact H=(U/2)a^dag^2 a^2 resonant Kerr formula 1/(1+(U/Gamma)^2), Gamma_LP=34 ueV yields 0.8725 and broadened 54 ueV (with 20 ueV filter) yields 0.9452, closely matching Delteil et al.'s measured g^(2)(0)=0.95+/-0.02.",
+            "g2_measured_zero_det_qualitative": "above unity (thermal localized-exciton bath, Fig. 3b)",
+            "sanity_U0_g2": sanity_u0,
+            "sanity_U0_err": abs(sanity_u0 - 1.0),
+            "direct_2d_check_m0p75_33ps": g2_check_33_2d,
+            "direct_2d_cross_err": abs(g2_check_33 - g2_check_33_2d),
+            "scan_Gam11ps_tauL33ps": scan_11ps_33ps,
+            "scan_Gam11ps_tauL91p25ps": scan_11ps_91ps,
+            "scan_Gam35p2_3tauLP": scan_hom35p2_3tau,
+            "retracted_rev0_note": "Retracted Rev-0 zero-detuning CW evaluation with added 20 ueV cavity width (1/(1+(13/54)^2)=0.9452): arXiv:1805.04020v2 measures at Delta=-0.75*Gamma_p under pulsed excitation (monochromator sets laser pulse width, not cavity linewidth) and reports >1 at Delta=0.",
+            "note": "Exact weak-drive pulsed single-mode Kerr model reproduces red-detuned antibunching and blue-detuned bunching (Delteil Fig. 3a). At Delta=-0.75*Gamma_p with Gamma_p=hbar/11ps=59.84 ueV and U_LP=13+/-6 ueV, tau_L=3*tau_LP=33.0 ps gives 0.8833 and transform-limited 20 ueV Gaussian (91.25 ps) gives 0.9621; at Delta=0 pure Kerr yields <1, confirming an external thermal localized-exciton bath is required for the measured bunching >1.",
         },
         "cpp_reference": {
             "Delta": -0.4,
@@ -425,10 +575,12 @@ def main() -> None:
             "g2_analytic": lindblad_checks[4]["g2_analytic"],
             "g2_coh_U5_F0p8_nbar": nbar_breakdown[4]["nbar"],
             "g2_coh_U5_F0p8_g2": nbar_breakdown[4]["g2_0"],
+            "delteil_pulsed_m0p75_33ps_U13": g2_check_33,
+            "delteil_pulsed_m0p75_91ps_U13": g2_91_m0p75_u13,
         },
     }
     Path("data/results_t2.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"T2 DONE | max_lindblad_err={max_lindblad_err:.3e} | UPB={upb_case['Ux_UPB'] if upb_case else None:.4f} g2={upb_case['g2_at_UPB'] if upb_case else None:.2e} | U/k(0.5)={out['thresholds']['U_over_kappa_res_g2_0p5']:.4f}")
+    print(f"T2 DONE | max_lindblad_err={max_lindblad_err:.3e} | UPB={upb_case['Ux_UPB'] if upb_case else None:.4f} g2={upb_case['g2_at_UPB'] if upb_case else None:.2e} | Delteil(-0.75G): 33ps={g2_check_33:.4f} 91ps={g2_91_m0p75_u13:.4f} U0err={abs(sanity_u0-1.0):.2e} 2Derr={abs(g2_check_33-g2_check_33_2d):.2e}")
 
 
 if __name__ == "__main__":
