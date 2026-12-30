@@ -56,6 +56,8 @@ def main() -> None:
     add_mut("t2_upb_g2_high", lambda d: d["t2"]["upb_discriminator"].__setitem__("g2_at_UPB", 0.2))
     add_mut("t2_delteil_u0_bad", lambda d: d["t2"]["delteil2019_pulsed_benchmark"].__setitem__("sanity_U0_err", 1e-2))
     add_mut("t2_delteil_sign_flip", lambda d: d["t2"]["delteil2019_pulsed_benchmark"]["scan_Gam11ps_tauL33ps"][1].__setitem__("g2_pulsed_U13", 1.15))
+    add_mut("t2_deph_finiteU_wrong", lambda d: d["t2"]["dephasing_scan"][3].__setitem__("u_0p5_exact_finiteU", 1.73205))
+    add_mut("t2_deph_lindblad_0p5_bad", lambda d: d["t2"]["dephasing_scan"][4].__setitem__("u_0p5_lindblad_check", 0.45))
 
     # T3 tampers (7)
     add_mut("t3_pdf_norm_bad", lambda d: d["t3"]["symbolic_sphere_pdf"].__setitem__("norm_exact", "1/2"))
@@ -65,6 +67,8 @@ def main() -> None:
     add_mut("t3_c6_source_label_bad", lambda d: d["t3"]["feasibility_atlas"][0].__setitem__("c6_source", "walther2018_table1_M2"))
     add_mut("t3_n25_flag_flipped", lambda d: d["t3"]["sub_um3_vs_n25_exciton"].__setitem__("exceeds_1um3_cavity", False))
     add_mut("t3_gmax_nonmono", lambda d: d["t3"]["gamma_ceilings_vdw_M2"][1].__setitem__("gamma_max_for_R_ge_2rn_ueV", 1e6))
+    add_mut("t3_30um3_gain_cap_wrong", lambda d: d["t3"]["cavity_30um3_analysis"]["n25_gamma50_M2"].__setitem__("gain_cap_30_to_Vb_sphere", 2.71))
+    add_mut("t3_30um3_g2_above_0p5", lambda d: d["t3"]["cavity_30um3_analysis"]["n25_gamma50_M2"].__setitem__("g2_incoh_at_30um3", 0.6))
 
     # T4 tampers (4)
     add_mut("t4_no_eit_nonzero", lambda d: d["t4"]["symbolic"].__setitem__("no_eit_residual_zero", "g"))
@@ -76,11 +80,12 @@ def main() -> None:
     add_mut("t5_sbr_res_nonzero", lambda d: d["t5"]["symbolic"].__setitem__("g2_meas_sbr_residual_zero", "1"))
     add_mut("t5_sbr_min_wrong", lambda d: d["t5"]["sbr_thresholds"].__setitem__("sbr_min_g2_0p5_ideal", 2.0))
     add_mut("t5_pileup_1khz_bad", lambda d: d["t5"]["pileup_tau_1s_13us"][0].__setitem__("pileup_eta_1p0", 0.1))
+    add_mut("t5_opt_det_count_wrong", lambda d: d["t5"]["hbt_5sigma_counts"][1].__setitem__("N_c_5sigma_twobin_ratio", 5e13))
 
     # Audit & C++ tampers (3)
     add_mut("audit_hardcoded_verified_key", lambda d: d["aud"]["checked_by_calculation"][0].__setitem__("verified", True))
     add_mut("audit_flagged_count_tamper", lambda d: d["aud"]["counts"].__setitem__("flagged", 0))
-    add_mut("audit_aud02_capped_gain_bad", lambda d: d["aud"]["checked_by_calculation"][1].__setitem__("capped_gain_at_n25_50ueV", 30.0))
+    add_mut("audit_aud02_capped_gain_bad", lambda d: d["aud"]["checked_by_calculation"][1].__setitem__("gain_cap_30_to_Vb_sphere", 2.71))
 
     # Manifest SHA-256 tamper (1)
     def tamper_manifest_sha():

@@ -245,22 +245,64 @@ def main() -> None:
     u_thresh_opt_05 = u_opt_for_g2(arb("0.5"))
     u_thresh_opt_01 = u_opt_for_g2(arb("0.1"))
 
-    # Pure dephasing asymptotic check at U/k = 1000:
-    # Exact large-U law: g2(0) ~ (1 + 2*gp/k)*(1 + gp/k) / (U/k)^2
+    # Pure dephasing: EXACT finite-U thresholds at Delta = 0 AND large-U asymptotic tail check at U/k = 1000.
+    # Asymptotic law (valid only for |U| >> kappa, gamma_phi):
+    #   g2(0) ~ (1 + 2*gp/k)*(1 + gp/k) / (U/k)^2
+    # At finite U (especially g2(0) = 0.5), the exact quartic-in-U (quadratic in U^2) Lindblad
+    # denominator gives strictly larger |U|/kappa than scaling U_0=1 by sqrt((1+2gp/k)(1+gp/k))!
+    def solve_deph_u_for_g2(ga_p: arb, g2_target: arb) -> arb:
+        lo = arb("0.1")
+        hi = arb("100.0")
+        while kerr_g2_analytic_arb(arb(0), hi, arb(1), ga_p).mid() > g2_target.mid():
+            hi *= arb(2)
+        for _ in range(180):
+            mid = (lo + hi) / arb(2)
+            val = kerr_g2_analytic_arb(arb(0), mid, arb(1), ga_p)
+            if val.mid() > g2_target.mid():
+                lo = mid
+            else:
+                hi = mid
+            if (hi - lo).mid() < arb("1e-45"):
+                break
+        return (lo + hi) / arb(2)
+
     deph_scan = []
+    max_deph_thresh_lindblad_err = 0.0
     for gp_val in [0.0, 0.1, 0.25, 0.5, 1.0, 2.0]:
         ga_p = arb(str(gp_val))
         g2_u1000 = arb_mid(kerr_g2_analytic_arb(arb(0), arb(1000), arb(1), ga_p), 16)
         g2_asymp_u1000 = arb_mid((arb(1) + arb(2) * ga_p) * (arb(1) + ga_p) / (arb(1000) ** 2), 16)
-        penalty_fac = arb_mid(((arb(1) + arb(2) * ga_p) * (arb(1) + ga_p)).sqrt(), 16)
+        asymp_fac = ((arb(1) + arb(2) * ga_p) * (arb(1) + ga_p)).sqrt()
+        u05_arb = solve_deph_u_for_g2(ga_p, arb("0.5"))
+        u01_arb = solve_deph_u_for_g2(ga_p, arb("0.1"))
+        u05_res = arb_mid(abs(kerr_g2_analytic_arb(arb(0), u05_arb, arb(1), ga_p) - arb("0.5")), 12)
+        u01_res = arb_mid(abs(kerr_g2_analytic_arb(arb(0), u01_arb, arb(1), ga_p) - arb("0.1")), 12)
+        u05_f = arb_mid(u05_arb, 16)
+        u01_f = arb_mid(u01_arb, 16)
+        g2_u05_num, _, _ = kerr_g2_numeric(0.0, u05_f, 1.0, gp_val, F=1e-4, N_cut=5)
+        max_deph_thresh_lindblad_err = max(max_deph_thresh_lindblad_err, abs(g2_u05_num - 0.5))
         deph_scan.append(
             {
                 "gp_over_kappa": gp_val,
                 "g2_at_U1000": g2_u1000,
                 "g2_asymp_U1000": g2_asymp_u1000,
-                "u_threshold_penalty_factor": penalty_fac,
+                "asymp_largeU_penalty_factor": arb_mid(asymp_fac, 16),
+                "u_0p5_exact_finiteU": u05_f,
+                "u_0p5_analytic_res": u05_res,
+                "u_0p5_lindblad_check": g2_u05_num,
+                "u_0p5_from_asymp_tail": arb_mid(asymp_fac / arb("0.5").sqrt(), 16),
+                "u_0p1_exact_finiteU": u01_f,
+                "u_0p1_analytic_res": u01_res,
+                "u_0p1_from_asymp_tail": arb_mid(asymp_fac / arb("0.1").sqrt(), 16),
             }
         )
+
+    # Optimal-detuning weak-drive g2_min and Delta* at u = |U|/kappa = 1e-3 (gamma_phi = 0):
+    u_curr = arb("1e-3")
+    g2_curr_res = arb(1) / (arb(1) + u_curr**2)
+    g2_curr_opt = (((u_curr / arb(2)) ** 2 + arb(1)).sqrt() - u_curr / arb(2)) ** 2
+    D_opt_curr = ((u_curr**2 + arb(4)).sqrt() - u_curr) / arb(4)
+    T_ratio_opt_vs_res = arb("0.25") / (D_opt_curr**2 + arb("0.25"))
 
     # Finite n_bar breakdown curve at U/kappa = 5.0, Delta = 0, gamma_phi = 0, N_cut = 10
     nbar_breakdown = []
@@ -526,6 +568,7 @@ def main() -> None:
         "symbolic": sym,
         "arb_precision_dps": 80,
         "max_lindblad_analytic_err": max_lindblad_err,
+        "max_deph_thresh_lindblad_err": max_deph_thresh_lindblad_err,
         "lindblad_checks": lindblad_checks,
         "thresholds": {
             "U_over_kappa_res_g2_0p5": arb_mid(u_thresh_res_05, 16),
@@ -534,7 +577,11 @@ def main() -> None:
             "U_over_kappa_opt_g2_0p1": arb_mid(u_thresh_opt_01, 16),
             "current_Cu2O_U_over_gamma_ohadi2026": 1e-3,
             "gap_to_resonant_g2_0p5_threshold": 1.0 / 1e-3,
-            "g2_at_U_over_kappa_1e-3_coh": arb_mid(arb(1) / (arb(1) + arb("1e-3") ** 2), 17),
+            "gap_to_optimal_det_g2_0p5_threshold": arb_mid(u_thresh_opt_05 / u_curr, 16),
+            "g2_at_U_over_kappa_1e-3_coh": arb_mid(g2_curr_res, 17),
+            "g2_at_U_over_kappa_1e-3_opt_coh": arb_mid(g2_curr_opt, 17),
+            "D_opt_over_kappa_at_U_1e-3": arb_mid(D_opt_curr, 16),
+            "single_photon_T_ratio_opt_vs_res_at_U_1e-3": arb_mid(T_ratio_opt_vs_res, 16),
         },
         "dephasing_scan": deph_scan,
         "nbar_breakdown_U5": nbar_breakdown,
@@ -577,10 +624,18 @@ def main() -> None:
             "g2_coh_U5_F0p8_g2": nbar_breakdown[4]["g2_0"],
             "delteil_pulsed_m0p75_33ps_U13": g2_check_33,
             "delteil_pulsed_m0p75_91ps_U13": g2_91_m0p75_u13,
+            "deph_u05_gp0p5": deph_scan[3]["u_0p5_exact_finiteU"],
+            "deph_u05_gp1p0": deph_scan[4]["u_0p5_exact_finiteU"],
+            "deph_u05_gp2p0": deph_scan[5]["u_0p5_exact_finiteU"],
         },
     }
     Path("data/results_t2.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"T2 DONE | max_lindblad_err={max_lindblad_err:.3e} | UPB={upb_case['Ux_UPB'] if upb_case else None:.4f} g2={upb_case['g2_at_UPB'] if upb_case else None:.2e} | Delteil(-0.75G): 33ps={g2_check_33:.4f} 91ps={g2_91_m0p75_u13:.4f} U0err={abs(sanity_u0-1.0):.2e} 2Derr={abs(g2_check_33-g2_check_33_2d):.2e}")
+    print(
+        f"T2 DONE | max_lindblad_err={max_lindblad_err:.3e} | deph_u05(0.5,1,2)="
+        f"{deph_scan[3]['u_0p5_exact_finiteU']:.4f},{deph_scan[4]['u_0p5_exact_finiteU']:.4f},{deph_scan[5]['u_0p5_exact_finiteU']:.4f} "
+        f"(num_err={max_deph_thresh_lindblad_err:.2e}) | g2_opt(1e-3)={out['thresholds']['g2_at_U_over_kappa_1e-3_opt_coh']:.9f} | "
+        f"UPB={upb_case['Ux_UPB'] if upb_case else None:.4f} | Delteil(-0.75G): 33ps={g2_check_33:.4f} 91ps={g2_91_m0p75_u13:.4f}"
+    )
 
 
 if __name__ == "__main__":

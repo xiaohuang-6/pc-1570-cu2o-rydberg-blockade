@@ -3,10 +3,10 @@ PC-1570 VERIFICATION PASSED
   audit_flagged: 8
   audit_manual: 17
   cpp_err_t1: 2.398717e-15
-  cpp_err_t2: 1.672331e-09
+  cpp_err_t2: 2.420807e-08
   cpp_err_t3: 8.881784e-16
   cpp_err_t4: 3.885781e-16
-  cpp_err_t5: 4.757295e-15
+  cpp_err_t5: 4.62167e-14
   manifest_files_verified: 24
   problem: PC-001570
-SUMMARY_JSON={"audit_checked": 12, "audit_flagged": 8, "audit_manual": 17, "cpp_err_t1": 2.398717e-15, "cpp_err_t2": 1.672331e-09, "cpp_err_t3": 8.881784e-16, "cpp_err_t4": 3.885781e-16, "cpp_err_t5": 4.757295e-15, "manifest_files_verified": 24, "problem": "PC-001570"}
+SUMMARY_JSON={"audit_checked": 12, "audit_flagged": 8, "audit_manual": 17, "cpp_err_t1": 2.398717e-15, "cpp_err_t2": 2.420807e-08, "cpp_err_t3": 8.881784e-16, "cpp_err_t4": 3.885781e-16, "cpp_err_t5": 4.62167e-14, "manifest_files_verified": 24, "problem": "PC-001570"}

@@ -26,6 +26,7 @@
     "f_rep_Hz": 100000.0,
     "geom_factor": 0.86347916548728,
     "nc_5sigma_g2_0p95_twobin": 18525.0,
+    "nc_5sigma_opt_u1e3_twobin": 49975012.4969,
     "sbr_min_0p5": 2.414213562373095,
     "tau_1s_s": 1.3e-05
   },
@@ -77,36 +78,58 @@
   },
   "hbt_5sigma_counts": [
     {
-      "N_c_5sigma_known_baseline": 24999975000000.0,
-      "N_c_5sigma_twobin_ratio": 49999925000000.0,
-      "g2_target": 0.999999,
-      "label": "current Cu2O U/gamma=1e-3"
+      "N_c_5sigma_known_baseline": 25000025000000.0,
+      "N_c_5sigma_twobin_ratio": 50000025000000.0,
+      "detuning": "Delta = 0 (resonant)",
+      "g2_target": 0.999999000001,
+      "label": "current Cu2O U/kappa=1e-3 at Delta=0"
+    },
+    {
+      "N_c_5sigma_known_baseline": 25000000.0,
+      "N_c_5sigma_twobin_ratio": 49975012.4969,
+      "detuning": "Delta = Delta* = +0.49975 kappa (Theorem 2 opt)",
+      "g2_target": 0.999000499875,
+      "label": "current Cu2O U/kappa=1e-3 at optimal detuning Delta*"
     },
     {
       "N_c_5sigma_known_baseline": 9500.0,
       "N_c_5sigma_twobin_ratio": 18525.0,
+      "detuning": "Delta = -0.75 Gamma_p (empirical benchmark)",
       "g2_target": 0.95,
       "label": "Delteil 2019 (5% dip)"
     },
     {
       "N_c_5sigma_known_baseline": 2250.0,
       "N_c_5sigma_twobin_ratio": 4275.0,
+      "detuning": "generic target (10% dip)",
       "g2_target": 0.9,
       "label": "10% dip"
     },
     {
       "N_c_5sigma_known_baseline": 50.0,
       "N_c_5sigma_twobin_ratio": 75.0,
+      "detuning": "generic target (blockade threshold)",
       "g2_target": 0.5,
       "label": "blockade threshold 0.5"
     },
     {
       "N_c_5sigma_known_baseline": 3.08641975309,
       "N_c_5sigma_twobin_ratio": 3.3950617284,
+      "detuning": "generic target (strong blockade)",
       "g2_target": 0.1,
       "label": "strong blockade 0.1"
     }
   ],
+  "hbt_opt_vs_res_u1e3_note": {
+    "D_opt_over_kappa": 0.4997500625,
+    "g2_opt_Delta_star": 0.999000499875,
+    "g2_res_Delta0": 0.999999000001,
+    "integration_time_speedup_fixed_flux": 250375.312672,
+    "integration_time_speedup_fixed_nbar": 1000500.50019,
+    "nc_twobin_ratio_res_over_opt": 1000500.50019,
+    "pair_rate_ratio_fixed_input_flux": 0.25025006246873,
+    "single_photon_T_ratio_opt_vs_res": 0.50024999996875
+  },
   "makhonin_exponent_test": {
     "alpha_hat": 4.4,
     "ci90_half_width": 1.8,

@@ -234,16 +234,27 @@ int main() {
     }
     const double f3 = (9.0 * std::pow(2.0, 20) * 27.0 / (10.0 * 64.0)) * p3_int;
 
-    // T2: Exact Lindblad steady state + weak-drive pulsed Delteil 2019 check
+    // T2: Exact Lindblad steady state + finite-U dephased g^(2)(0)=0.5 thresholds + weak-drive pulsed Delteil 2019 check
     const double g2_deph = kerr_g2_lindblad(-0.4, 10.0, 1.0, 1.0, 1e-4, 5);
     const double g2_u5_f08 = kerr_g2_lindblad(0.0, 5.0, 1.0, 0.0, 0.8, 9);
+    auto solve_u05_deph = [](double gp) {
+        double lo = 0.5, hi = 12.0;
+        for (int it = 0; it < 64; ++it) {
+            double mid = 0.5 * (lo + hi);
+            if (kerr_g2_lindblad(0.0, mid, 1.0, gp, 1e-4, 5) > 0.5) lo = mid; else hi = mid;
+        }
+        return 0.5 * (lo + hi);
+    };
+    const double deph_u05_0p5 = solve_u05_deph(0.5);
+    const double deph_u05_1p0 = solve_u05_deph(1.0);
+    const double deph_u05_2p0 = solve_u05_deph(2.0);
     const double hbar_ueV_ps = 6.62607015e-34 / (2.0 * kPi * 1.602176634e-19) * 1.0e18;
     const double Gam_del = hbar_ueV_ps / 11.0;
     const double tau_L_91 = 4.0 * std::log(2.0) * hbar_ueV_ps / 20.0;
     const double del_p_33 = g2_pulsed_delteil(-0.75 * Gam_del, 13.0, Gam_del, 33.0, 2001);
     const double del_p_91 = g2_pulsed_delteil(-0.75 * Gam_del, 13.0, Gam_del, tau_L_91, 2001);
 
-    // T3: Sphere-averaged g^(2)(0) (incoherent AND coherent amplitude models) + bisection for alpha(0.5)
+    // T3: Sphere-averaged g^(2)(0) (incoherent AND coherent amplitude models) + bisection for alpha(0.5) + 30 um^3 sphere
     const double g2_alpha1 = sphere_avg_g2(1.0, gx, gw);
     const double g2_coh_alpha1 = sphere_coh_amp_g2(1.0, gx, gw);
     double lo = 0.5, hi = 2.0;
@@ -258,6 +269,14 @@ int main() {
         if (sphere_coh_amp_g2(mid, gx, gw) > 0.5) loc = mid; else hic = mid;
     }
     const double alpha_coh_05 = 0.5 * (loc + hic);
+    // Unified sphere 30 um^3 at n=25, gamma=50 ueV (Table I |M|=2: C6 = 25^11*(0.1257 + 0.03641*25 - 0.000666*625)*(h/e))
+    const double h_over_e = 6.62607015e-34 / 1.602176634e-19;
+    const double c6_25 = std::pow(25.0, 11) * (0.1257 + 0.03641 * 25.0 - 0.000666 * 625.0) * h_over_e;
+    const double rb_25_50 = std::pow(c6_25 / 0.05, 1.0 / 6.0);
+    const double R_30 = std::cbrt(90.0 / (4.0 * kPi));
+    const double alpha_30 = rb_25_50 / R_30;
+    const double g2_incoh_30 = sphere_avg_g2(alpha_30, gx, gw);
+    const double g2_coh_30 = sphere_coh_amp_g2(alpha_30, gx, gw);
 
     // T4: Fano-EIT ratio Eq. (11) at b=0.5, gp=gamp=Dg2=1, Oms=0.5, gs=0.01 + DSP cubic root (delta_bw=0.02)
     const double b = 0.5, gp_c = 1.0, gamp = 1.0, Dg2 = 1.0, Oms = 0.5, gs = 0.01;
@@ -277,10 +296,14 @@ int main() {
     const double geff = (k_d * x_opt + gr_d + A_bw / x_opt) / (1.0 + x_opt);
     const double inherit = std::pow(1.0 / (1.0 + x_opt), 2) * (gr_d / geff);
 
-    // T5: Pileup factor at f_rep=1e5 Hz, tau=13 us; SBR_min(0.5); HBT 5-sigma two-bin counts at g2=0.95
+    // T5: Pileup factor at f_rep=1e5 Hz, tau=13 us; SBR_min(0.5); HBT 5-sigma two-bin counts at g2=0.95 and opt-det u=1e-3
     const double geom_1e5 = 1.0 / std::expm1(1.0 / (1e5 * 13e-6));
     const double sbr_min_05 = 1.0 + std::sqrt(2.0);
     const double nc_095 = 25.0 * 0.95 * (1.0 + 0.95) / (0.05 * 0.05);
+    const double u_c = 1.0e-3;
+    const double d_opt_c = 0.25 * (std::sqrt(u_c * u_c + 4.0) - u_c);
+    const double g2_opt_c = (d_opt_c * d_opt_c + 0.25) / ((d_opt_c + 0.5 * u_c) * (d_opt_c + 0.5 * u_c) + 0.25);
+    const double nc_opt_u1e3 = 25.0 * g2_opt_c * (1.0 + g2_opt_c) / ((1.0 - g2_opt_c) * (1.0 - g2_opt_c));
 
     std::cout << std::setprecision(16)
               << "{\n"
@@ -292,17 +315,23 @@ int main() {
               << "  \"t1_pauli_f3\": " << f3 << ",\n"
               << "  \"t2_delteil_pulsed_m0p75_33ps\": " << del_p_33 << ",\n"
               << "  \"t2_delteil_pulsed_m0p75_91ps\": " << del_p_91 << ",\n"
+              << "  \"t2_deph_u05_gp0p5\": " << deph_u05_0p5 << ",\n"
+              << "  \"t2_deph_u05_gp1p0\": " << deph_u05_1p0 << ",\n"
+              << "  \"t2_deph_u05_gp2p0\": " << deph_u05_2p0 << ",\n"
               << "  \"t2_g2_deph_U10_gp1\": " << g2_deph << ",\n"
               << "  \"t2_g2_coh_U5_F0p8\": " << g2_u5_f08 << ",\n"
               << "  \"t3_alpha_coh_amp_g2_0p5\": " << alpha_coh_05 << ",\n"
               << "  \"t3_alpha_g2_0p5\": " << alpha_05 << ",\n"
               << "  \"t3_g2_avg_alpha_1\": " << g2_alpha1 << ",\n"
+              << "  \"t3_g2_coh_amp_30um3_n25_50ueV\": " << g2_coh_30 << ",\n"
               << "  \"t3_g2_coh_amp_alpha_1\": " << g2_coh_alpha1 << ",\n"
+              << "  \"t3_g2_incoh_30um3_n25_50ueV\": " << g2_incoh_30 << ",\n"
               << "  \"t4_dsp_inherit_db0p02\": " << inherit << ",\n"
               << "  \"t4_dsp_x_opt_db0p02\": " << x_opt << ",\n"
               << "  \"t4_eit_ratio_b0p5\": " << eit_ratio << ",\n"
               << "  \"t5_geom_1e5\": " << geom_1e5 << ",\n"
               << "  \"t5_nc_5sigma_0p95_twobin\": " << nc_095 << ",\n"
+              << "  \"t5_nc_5sigma_opt_u1e3_twobin\": " << nc_opt_u1e3 << ",\n"
               << "  \"t5_sbr_min_0p5\": " << sbr_min_05 << "\n"
               << "}\n";
     return 0;

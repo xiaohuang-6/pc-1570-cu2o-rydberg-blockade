@@ -58,25 +58,45 @@ def main() -> None:
 
     # AUD-02: Ohadi et al. (2026) p. 4 (and p. 2): V_mode 30 -> 1 um^3 gives "up to ~30" geometric gain,
     # explicitly "bounded below by the blockade volume r_b^3" (they do NOT propose confining n=25 in 1 um^3).
+    # Reconciled in Revision 2 to use Theorem 3's SINGLE unified sphere volume V_b = (4*pi/3) * r_b^3!
     g_vol = 30.0 / 1.0
     g_print = 30.0
     re_aud02 = rel_err(g_vol, g_print)
-    rb3_25_50 = t3["sub_um3_vs_n25_exciton"]["rb3_25_50ueV_um3"]
+    cav30 = t3["cavity_30um3_analysis"]["n25_gamma50_M2"]
+    Vb_sphere_25_50 = cav30["Vb_sphere_um3"]
     v_r25 = t3["sub_um3_vs_n25_exciton"]["V_sphere_r25_um3"]
-    capped_gain_25_50 = 30.0 / rb3_25_50
+    ratio_30_over_Vb = cav30["ratio_30_over_Vb_sphere"]
+    gain_cap_sphere = cav30["gain_cap_30_to_Vb_sphere"]
     checked.append(
         {
             "id": "AUD-02",
             "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 4 (and p. 2)",
-            "claim": "V_mode 30 -> 1 um^3 yields up to ~30x geometric gain, bounded below by the blockade volume r_b^3",
+            "claim": "V_mode 30 -> 1 um^3 yields up to ~30x geometric gain, bounded below by the blockade volume (written r_b^3)",
             "computed": g_vol,
             "printed": g_print,
             "rel_diff": re_aud02,
-            "rb3_at_n25_50ueV_um3": rb3_25_50,
+            "volume_definition": "Unified sphere volume V = (4*pi/3) * R^3 and V_b = (4*pi/3) * r_b^3",
+            "Vb_sphere_at_n25_50ueV_um3": Vb_sphere_25_50,
+            "V_max_incoh_g2_0p5_n25_50ueV_um3": cav30["V_max_incoh_0p5_um3"],
+            "V_max_coh_g2_0p5_n25_50ueV_um3": cav30["V_max_coh_0p5_um3"],
             "V_sphere_r25_um3": v_r25,
-            "capped_gain_at_n25_50ueV": capped_gain_25_50,
-            "flagged": (re_aud02 > 0.02) or (v_r25 > rb3_25_50),
-            "note": f"Internally consistent: 30/1={g_vol:.1f}x matches '~30', and Ohadi et al. explicitly bound V_mode below by r_b^3 (they do not propose confining an n=25 exciton in 1 um^3). With our n=25 Table I |M|=2 C_6 at 50 ueV, r_b^3={rb3_25_50:.3f} um^3 exceeds the exciton sphere V(r_25)={v_r25:.3f} um^3 and caps the 30 um^3 -> r_b^3 gain at {capped_gain_25_50:.2f}x.",
+            "ratio_30_over_Vb_sphere": ratio_30_over_Vb,
+            "gain_cap_30_to_Vb_sphere": gain_cap_sphere,
+            "g2_incoh_at_30um3_sphere": cav30["g2_incoh_at_30um3"],
+            "g2_coh_amp_at_30um3_sphere": cav30["g2_coh_amp_at_30um3"],
+            "gain_cap_30_to_Vmax_incoh_0p1": cav30["gain_cap_30_to_Vmax_incoh_0p1"],
+            "gain_cap_30_to_Vmax_strict_s2_0p5": cav30["gain_cap_30_to_Vmax_strict_s2_0p5"],
+            "flagged": (re_aud02 > 0.02) or (v_r25 > Vb_sphere_25_50),
+            "note": (
+                f"Internally consistent: 30/1={g_vol:.1f}x matches '~30', and Ohadi et al. explicitly bound V_mode below by the blockade volume "
+                f"(written r_b^3 without the 4pi/3 factor; they do not propose confining an n=25 exciton in 1 um^3). "
+                f"Revision-2 reconciliation (retracting Rev-1's mixed-definition 2.71x cap): using Theorem 3's single sphere volume V_b=(4pi/3)r_b^3="
+                f"{Vb_sphere_25_50:.3f} um^3 at n=25, gamma=50 ueV (Table I |M|=2), V_b > V(r_25)={v_r25:.3f} um^3 and V_b already exceeds 30 um^3 "
+                f"(30/V_b={ratio_30_over_Vb:.3f}, gain cap {gain_cap_sphere:.2f}x; V_max^incoh={cav30['V_max_incoh_0p5_um3']:.3f} um^3, "
+                f"V_max^coh={cav30['V_max_coh_0p5_um3']:.3f} um^3; spherical 30 um^3 already gives g2_incoh={cav30['g2_incoh_at_30um3']:.4f}, "
+                f"g2_coh={cav30['g2_coh_amp_at_30um3']:.4f}). Shrinking below 30 um^3 still gains for g2=0.1 ({cav30['gain_cap_30_to_Vmax_incoh_0p1']:.2f}x incoh), "
+                f"strict s=2 ({cav30['gain_cap_30_to_Vmax_strict_s2_0p5']:.2f}x), lower n / larger gamma, or elongated planar cavities (L~30 um >> r_b)."
+            ),
         }
     )
 

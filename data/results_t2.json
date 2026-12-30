@@ -5,6 +5,9 @@
     "U": 10.0,
     "delteil_pulsed_m0p75_33ps_U13": 0.8832644950574102,
     "delteil_pulsed_m0p75_91ps_U13": 0.9620720078804836,
+    "deph_u05_gp0p5": 2.064482343864924,
+    "deph_u05_gp1p0": 3.008922416433898,
+    "deph_u05_gp2p0": 4.81153006189442,
     "g2_analytic": 0.07316040063974098,
     "g2_coh_U5_F0p8_g2": 0.18563339792549416,
     "g2_coh_U5_F0p8_nbar": 0.46391398798491573,
@@ -134,40 +137,82 @@
   },
   "dephasing_scan": [
     {
+      "asymp_largeU_penalty_factor": 1.0,
       "g2_asymp_U1000": 1e-06,
       "g2_at_U1000": 9.99999000001e-07,
       "gp_over_kappa": 0.0,
-      "u_threshold_penalty_factor": 1.0
+      "u_0p1_analytic_res": 1.00335159575e-47,
+      "u_0p1_exact_finiteU": 3.0,
+      "u_0p1_from_asymp_tail": 3.162277660168379,
+      "u_0p5_analytic_res": 8.25178685535e-47,
+      "u_0p5_exact_finiteU": 1.0,
+      "u_0p5_from_asymp_tail": 1.414213562373095,
+      "u_0p5_lindblad_check": 0.5000000079999997
     },
     {
+      "asymp_largeU_penalty_factor": 1.148912529307606,
       "g2_asymp_U1000": 1.32e-06,
       "g2_at_U1000": 1.31999914079726e-06,
       "gp_over_kappa": 0.1,
-      "u_threshold_penalty_factor": 1.148912529307606
+      "u_0p1_analytic_res": 1.66982106293e-48,
+      "u_0p1_exact_finiteU": 3.52071483498146,
+      "u_0p1_from_asymp_tail": 3.63318042491699,
+      "u_0p5_analytic_res": 7.97745297027e-47,
+      "u_0p5_exact_finiteU": 1.235251679037168,
+      "u_0p5_from_asymp_tail": 1.624807680927192,
+      "u_0p5_lindblad_check": 0.5000000080525671
     },
     {
+      "asymp_largeU_penalty_factor": 1.369306393762915,
       "g2_asymp_U1000": 1.875e-06,
       "g2_at_U1000": 1.874999882790359e-06,
       "gp_over_kappa": 0.25,
-      "u_threshold_penalty_factor": 1.369306393762915
+      "u_0p1_analytic_res": 9.08693251951e-48,
+      "u_0p1_exact_finiteU": 4.268384367479261,
+      "u_0p1_from_asymp_tail": 4.330127018922193,
+      "u_0p5_analytic_res": 4.53860467341e-47,
+      "u_0p5_exact_finiteU": 1.560638061186545,
+      "u_0p5_from_asymp_tail": 1.936491673103708,
+      "u_0p5_lindblad_check": 0.5000000077009407
     },
     {
+      "asymp_largeU_penalty_factor": 1.732050807568877,
       "g2_asymp_U1000": 3e-06,
       "g2_at_U1000": 3.000002999853002e-06,
       "gp_over_kappa": 0.5,
-      "u_threshold_penalty_factor": 1.732050807568877
+      "u_0p1_analytic_res": 6.92058936048e-48,
+      "u_0p1_exact_finiteU": 5.464431293674926,
+      "u_0p1_from_asymp_tail": 5.477225575051661,
+      "u_0p5_analytic_res": 1.93663817537e-47,
+      "u_0p5_exact_finiteU": 2.064482343864924,
+      "u_0p5_from_asymp_tail": 2.449489742783178,
+      "u_0p5_lindblad_check": 0.5000000067863004
     },
     {
+      "asymp_largeU_penalty_factor": 2.449489742783178,
       "g2_asymp_U1000": 6e-06,
       "g2_at_U1000": 6.000018748476607e-06,
       "gp_over_kappa": 1.0,
-      "u_threshold_penalty_factor": 2.449489742783178
+      "u_0p1_analytic_res": 4.94614674055e-48,
+      "u_0p1_exact_finiteU": 7.767959192766929,
+      "u_0p1_from_asymp_tail": 7.745966692414834,
+      "u_0p5_analytic_res": 4.63176803239e-47,
+      "u_0p5_exact_finiteU": 3.008922416433898,
+      "u_0p5_from_asymp_tail": 3.464101615137755,
+      "u_0p5_lindblad_check": 0.5000000052173573
     },
     {
+      "asymp_largeU_penalty_factor": 3.872983346207417,
       "g2_asymp_U1000": 1.5e-05,
       "g2_at_U1000": 1.500009747602651e-05,
       "gp_over_kappa": 2.0,
-      "u_threshold_penalty_factor": 3.872983346207417
+      "u_0p1_analytic_res": 1.53513416207e-48,
+      "u_0p1_exact_finiteU": 12.24455244659251,
+      "u_0p1_from_asymp_tail": 12.24744871391589,
+      "u_0p5_analytic_res": 1.28326975533e-47,
+      "u_0p5_exact_finiteU": 4.81153006189442,
+      "u_0p5_from_asymp_tail": 5.477225575051661,
+      "u_0p5_lindblad_check": 0.5000000034608774
     }
   ],
   "lindblad_checks": [
@@ -232,6 +277,7 @@
       "tr_err": 1.8236345461176263e-42
     }
   ],
+  "max_deph_thresh_lindblad_err": 8.05256705760371e-09,
   "max_lindblad_analytic_err": 6.105986560811516e-08,
   "nbar_breakdown_U5": [
     {
@@ -307,13 +353,17 @@
     "twomode_Ux_UPB_exact": "2*dx**2*(-dc - dx)/(G**2 + dc*dx + dx**2)"
   },
   "thresholds": {
+    "D_opt_over_kappa_at_U_1e-3": 0.4997500624999961,
     "U_over_kappa_opt_g2_0p1": 2.846049894151541,
     "U_over_kappa_opt_g2_0p5": 0.7071067811865475,
     "U_over_kappa_res_g2_0p1": 3.0,
     "U_over_kappa_res_g2_0p5": 1.0,
     "current_Cu2O_U_over_gamma_ohadi2026": 0.001,
     "g2_at_U_over_kappa_1e-3_coh": 0.999999000001,
-    "gap_to_resonant_g2_0p5_threshold": 1000.0
+    "g2_at_U_over_kappa_1e-3_opt_coh": 0.9990004998750001,
+    "gap_to_optimal_det_g2_0p5_threshold": 707.1067811865476,
+    "gap_to_resonant_g2_0p5_threshold": 1000.0,
+    "single_photon_T_ratio_opt_vs_res_at_U_1e-3": 0.50024999996875
   },
   "upb_discriminator": {
     "Delta_UPB": 0.2581177838805375,

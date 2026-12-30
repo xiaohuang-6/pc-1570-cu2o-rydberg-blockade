@@ -172,22 +172,30 @@ def main() -> None:
     # Exact Poisson coincidence counts N_c (at baseline g^(2)=1, N_0 = g2 * N_c, delta = 1 - g2)
     # Using exact normal approximation z = (N_c - N_0) / sqrt(N_0 + N_c_ref_var):
     # If reference baseline variance is negligible (many side-peaks), Var(g2_hat) = g2 / N_c => z = (1 - g2) * sqrt(N_c / g2)
-    # Wait: conservative two-bin ratio (equal window) has Var(g2_hat) = g2*(1 + g2) / N_c => N_c = z^2 * g2*(1+g2) / (1-g2)^2
+    # Conservative two-bin ratio (equal window) has Var(g2_hat) = g2*(1 + g2) / N_c => N_c = z^2 * g2*(1+g2) / (1-g2)^2
+    # Compute U/kappa = 1e-3 at BOTH Delta = 0 (resonant) AND Theorem 2 optimal detuning Delta* (80-dps Arb)!
+    u_curr = arb("1e-3")
+    g2_res_u1e3 = arb(1) / (arb(1) + u_curr**2)
+    g2_opt_u1e3 = (((u_curr / arb(2)) ** 2 + arb(1)).sqrt() - u_curr / arb(2)) ** 2
+    D_opt_u1e3 = ((u_curr**2 + arb(4)).sqrt() - u_curr) / arb(4)
+    T_ratio_opt_u1e3 = arb("0.25") / (D_opt_u1e3**2 + arb("0.25"))
+
     hbt_counts = []
-    for g2_t, label in [
-        (0.999999, "current Cu2O U/gamma=1e-3"),
-        (0.95, "Delteil 2019 (5% dip)"),
-        (0.90, "10% dip"),
-        (0.50, "blockade threshold 0.5"),
-        (0.10, "strong blockade 0.1"),
+    for ga, det_str, label in [
+        (g2_res_u1e3, "Delta = 0 (resonant)", "current Cu2O U/kappa=1e-3 at Delta=0"),
+        (g2_opt_u1e3, f"Delta = Delta* = +{arb_mid(D_opt_u1e3, 6):.5f} kappa (Theorem 2 opt)", "current Cu2O U/kappa=1e-3 at optimal detuning Delta*"),
+        (arb("0.95"), "Delta = -0.75 Gamma_p (empirical benchmark)", "Delteil 2019 (5% dip)"),
+        (arb("0.90"), "generic target (10% dip)", "10% dip"),
+        (arb("0.50"), "generic target (blockade threshold)", "blockade threshold 0.5"),
+        (arb("0.10"), "generic target (strong blockade)", "strong blockade 0.1"),
     ]:
-        ga = arb(str(g2_t))
         nc_single = (arb(25) * ga) / ((arb(1) - ga) ** 2)
         nc_twobin = (arb(25) * ga * (arb(1) + ga)) / ((arb(1) - ga) ** 2)
         hbt_counts.append(
             {
                 "label": label,
-                "g2_target": g2_t,
+                "detuning": det_str,
+                "g2_target": arb_mid(ga, 15),
                 "N_c_5sigma_known_baseline": arb_mid(nc_single, 12),
                 "N_c_5sigma_twobin_ratio": arb_mid(nc_twobin, 12),
             }
@@ -223,16 +231,38 @@ def main() -> None:
         },
         "sbr_table": sbr_table,
         "hbt_5sigma_counts": hbt_counts,
+        "hbt_opt_vs_res_u1e3_note": {
+            "g2_res_Delta0": arb_mid(g2_res_u1e3, 15),
+            "g2_opt_Delta_star": arb_mid(g2_opt_u1e3, 15),
+            "D_opt_over_kappa": arb_mid(D_opt_u1e3, 14),
+            "nc_twobin_ratio_res_over_opt": arb_mid(
+                arb(str(hbt_counts[0]["N_c_5sigma_twobin_ratio"])) / arb(str(hbt_counts[1]["N_c_5sigma_twobin_ratio"])), 12
+            ),
+            "single_photon_T_ratio_opt_vs_res": arb_mid(T_ratio_opt_u1e3, 14),
+            "pair_rate_ratio_fixed_input_flux": arb_mid(T_ratio_opt_u1e3**2, 14),
+            "integration_time_speedup_fixed_nbar": arb_mid(
+                arb(str(hbt_counts[0]["N_c_5sigma_twobin_ratio"])) / arb(str(hbt_counts[1]["N_c_5sigma_twobin_ratio"])), 12
+            ),
+            "integration_time_speedup_fixed_flux": arb_mid(
+                (arb(str(hbt_counts[0]["N_c_5sigma_twobin_ratio"])) / arb(str(hbt_counts[1]["N_c_5sigma_twobin_ratio"]))) * (T_ratio_opt_u1e3**2), 12
+            ),
+        },
         "cpp_reference": {
             "f_rep_Hz": 1e5,
             "tau_1s_s": 13e-6,
             "geom_factor": pileup_scan[2]["geom_factor_r_over_1mr"],
             "sbr_min_0p5": arb_mid(sbr_min_05, 17),
-            "nc_5sigma_g2_0p95_twobin": hbt_counts[1]["N_c_5sigma_twobin_ratio"],
+            "nc_5sigma_g2_0p95_twobin": hbt_counts[2]["N_c_5sigma_twobin_ratio"],
+            "nc_5sigma_opt_u1e3_twobin": hbt_counts[1]["N_c_5sigma_twobin_ratio"],
         },
     }
     Path("data/results_t5.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"T5 DONE | t90(3)={out['makhonin_exponent_test']['t90_df3']:.4f} SE={out['makhonin_exponent_test']['se_alpha']:.4f} t(vs2.5)={out['makhonin_exponent_test']['t_stat_vs_pauli_2p5']:.3f} p={out['makhonin_exponent_test']['p_two_sided_vs_pauli_2p5']:.4f} | SBR_min(0.5)={out['sbr_thresholds']['sbr_min_g2_0p5_ideal']:.4f} | f_max(eta=0.1)={out['f_rep_max_1pct_pileup_Hz']['eta_0p1']:.1f} Hz")
+    print(
+        f"T5 DONE | t90(3)={out['makhonin_exponent_test']['t90_df3']:.4f} SE={out['makhonin_exponent_test']['se_alpha']:.4f} "
+        f"t(vs2.5)={out['makhonin_exponent_test']['t_stat_vs_pauli_2p5']:.3f} | "
+        f"Nc_5sig(u=1e-3): D0={hbt_counts[0]['N_c_5sigma_twobin_ratio']:.3e} D*={hbt_counts[1]['N_c_5sigma_twobin_ratio']:.3e} | "
+        f"SBR_min(0.5)={out['sbr_thresholds']['sbr_min_g2_0p5_ideal']:.4f}"
+    )
 
 
 if __name__ == "__main__":

@@ -222,21 +222,30 @@ def main() -> None:
             Vmax_lo = beta_lo / (arb(4) * ga)
             Vmax_hi = beta_hi / (arb(4) * ga)
             rb_um = (C6_meV_n / (ga * arb("1e-3"))) ** (arb(1) / arb(6))
+            Vb_sphere_um3 = arb(4) * arb.pi() / arb(3) * (rb_um**3)
             R_max_g2_05 = rb_um / arb(mp.nstr(alpha_05, 40))
             V_max_vdw_um3 = arb(4) * arb.pi() / arb(3) * (R_max_g2_05**3)
             R_max_coh_g2_05 = rb_um / arb(mp.nstr(alpha_coh_05, 40))
             V_max_vdw_coh_um3 = arb(4) * arb.pi() / arb(3) * (R_max_coh_g2_05**3)
+            R_max_g2_01 = rb_um / arb(mp.nstr(alpha_01, 40))
+            V_max_vdw_01_um3 = arb(4) * arb.pi() / arb(3) * (R_max_g2_01**3)
+            R_max_coh_g2_01 = rb_um / arb(mp.nstr(alpha_coh_01, 40))
+            V_max_vdw_coh_01_um3 = arb(4) * arb.pi() / arb(3) * (R_max_coh_g2_01**3)
+            V_max_strict_um3 = Vb_sphere_um3 / arb(8)
             window_open = bool((R_max_g2_05 - arb(2) * rn_um).lower() > arb(0))
             row_g[f"gamma_{int(g_ueV)}ueV"] = {
                 "Vmax_emp_central_um3": arb_mid(Vmax_emp, 12),
                 "Vmax_emp_lo_um3": arb_mid(Vmax_lo, 12),
                 "Vmax_emp_hi_um3": arb_mid(Vmax_hi, 12),
                 "rb_um": arb_mid(rb_um, 12),
-                "rb_cubed_um3": arb_mid(rb_um**3, 12),
+                "Vb_sphere_um3": arb_mid(Vb_sphere_um3, 12),
                 "R_max_g2_05_um": arb_mid(R_max_g2_05, 12),
                 "V_max_vdw_g2_05_um3": arb_mid(V_max_vdw_um3, 12),
                 "R_max_coh_amp_g2_05_um": arb_mid(R_max_coh_g2_05, 12),
                 "V_max_vdw_coh_amp_g2_05_um3": arb_mid(V_max_vdw_coh_um3, 12),
+                "V_max_vdw_g2_01_um3": arb_mid(V_max_vdw_01_um3, 12),
+                "V_max_vdw_coh_amp_g2_01_um3": arb_mid(V_max_vdw_coh_01_um3, 12),
+                "V_max_strict_s2_g2_05_um3": arb_mid(V_max_strict_um3, 12),
                 "window_open_Rmax_gt_2rn": window_open,
                 "required_Q_at_2p17eV": arb_mid(arb("2.17e6") / ga, 12),
             }
@@ -294,12 +303,51 @@ def main() -> None:
             }
         )
 
-    # Check Ohadi 2026 blockade-volume bound r_b^3 at n=25, gamma=50 ueV vs 1 um^3 and exciton sphere V(r_25):
+    # Unified sphere-volume comparison at n=25, gamma=50 ueV (and 30 um^3 cavity implications)
+    # Volume definition used consistently across Theorem 3 and AUD-02: V_b = (4*pi/3) * r_b^3.
     r25_um_val = arb_mid(arb("0.5") * a0_um * (arb(3) * arb(25) ** 2 - arb(2)), 14)
     sphere_1um3_R = arb_mid((arb(3) / (arb(4) * arb.pi())) ** (arb(1) / arb(3)), 14)
+    R_30um3_arb = (arb(90) / (arb(4) * arb.pi())) ** (arb(1) / arb(3))
     C6_25_meV = C6_channel_meV_um6(np_channels[0], 25)
     rb_25_50ueV = (C6_25_meV / arb("0.05")) ** (arb(1) / arb(6))
-    rb3_25_50ueV = rb_25_50ueV**3
+    Vb_25_50ueV_sphere = arb(4) * arb.pi() / arb(3) * (rb_25_50ueV**3)
+    Vmax_incoh_05_25_50 = Vb_25_50ueV_sphere * arb(mp.nstr(alpha_05 ** (-3), 40))
+    Vmax_coh_05_25_50 = Vb_25_50ueV_sphere * arb(mp.nstr(alpha_coh_05 ** (-3), 40))
+    Vmax_incoh_01_25_50 = Vb_25_50ueV_sphere * arb(mp.nstr(alpha_01 ** (-3), 40))
+    Vmax_coh_01_25_50 = Vb_25_50ueV_sphere * arb(mp.nstr(alpha_coh_01 ** (-3), 40))
+    Vmax_strict_05_25_50 = Vb_25_50ueV_sphere / arb(8)
+    alpha_30_25_50 = mp.mpf(str(arb_mid(rb_25_50ueV / R_30um3_arb, 25)))
+    g2_incoh_30_25_50 = sphere_avg_g2_mp(alpha_30_25_50)
+    g2_coh_30_25_50 = sphere_coh_amp_g2_mp(alpha_30_25_50)
+    g2_corner_30_25_50 = mp.mpf(1) / (1 + (alpha_30_25_50 / mp.mpf(2)) ** 12)
+    Vmax_emp_25_50 = beta7_ueV_um3 * ((arb(25) / arb(7)) ** arb("4.4")) / (arb(4) * arb(50))
+
+    # Reference check across alternative linewidths/n/weakest channel in a 30 um^3 sphere:
+    def eval_30um3_case(label: str, C6_val: arb, gamma_ueV: float) -> dict:
+        rb_v = (C6_val / (arb(str(gamma_ueV)) * arb("1e-3"))) ** (arb(1) / arb(6))
+        Vb_v = arb(4) * arb.pi() / arb(3) * (rb_v**3)
+        a_30 = mp.mpf(str(arb_mid(rb_v / R_30um3_arb, 25)))
+        return {
+            "case": label,
+            "gamma_ueV": gamma_ueV,
+            "C6_meV_um6": arb_mid(C6_val, 12),
+            "rb_um": arb_mid(rb_v, 12),
+            "Vb_sphere_um3": arb_mid(Vb_v, 12),
+            "alpha_at_30um3": float(mp.nstr(a_30, 14)),
+            "g2_incoh_at_30um3": float(mp.nstr(sphere_avg_g2_mp(a_30), 14)),
+            "g2_coh_amp_at_30um3": float(mp.nstr(sphere_coh_amp_g2_mp(a_30), 14)),
+            "gain_cap_30_to_Vb_sphere": max(1.0, arb_mid(arb(30) / Vb_v, 12)),
+        }
+
+    C6_25_weakest = min((C6_channel_meV_um6(ch, 25) for ch in np_channels), key=lambda v: abs(arb_mid(v, 12)))
+    C6_20_M2 = C6_channel_meV_um6(np_channels[0], 20)
+    cavity_30um3_cases = [
+        eval_30um3_case("n=25, Table I |M|=2, gamma=50 ueV", C6_25_meV, 50.0),
+        eval_30um3_case("n=25, Table I weakest channel (M0_5/M1_2), gamma=50 ueV", abs(C6_25_weakest), 50.0),
+        eval_30um3_case("n=25, Table I |M|=2, gamma=100 ueV", C6_25_meV, 100.0),
+        eval_30um3_case("n=25, Table I |M|=2, gamma=500 ueV", C6_25_meV, 500.0),
+        eval_30um3_case("n=20, Table I |M|=2, gamma=50 ueV", C6_20_M2, 50.0),
+    ]
 
     # Reference check for Khazali et al. 2017 (1702.01213): n=24, Gamma(24) = 28*24^-3 THz
     g24_GHz = arb_mid(arb(28000) / (arb(24) ** 3), 14)
@@ -331,8 +379,36 @@ def main() -> None:
             "sphere_1um3_diameter_um": 2.0 * sphere_1um3_R,
             "V_sphere_r25_um3": arb_mid(arb(4) * arb.pi() / arb(3) * (arb(str(r25_um_val)) ** 3), 14),
             "rb_25_50ueV_um": arb_mid(rb_25_50ueV, 14),
-            "rb3_25_50ueV_um3": arb_mid(rb3_25_50ueV, 14),
+            "Vb_25_50ueV_sphere_um3": arb_mid(Vb_25_50ueV_sphere, 14),
+            "ohadi_shorthand_rb3_no_4pi3_um3": arb_mid(rb_25_50ueV**3, 14),
+            "volume_definition": "Unified sphere volume V = (4*pi/3) * R^3 and V_b = (4*pi/3) * r_b^3 (matching p(s) on [0, 2]).",
             "exceeds_1um3_cavity": (2.0 * r25_um_val) > (2.0 * sphere_1um3_R),
+        },
+        "cavity_30um3_analysis": {
+            "volume_definition": "sphere V = (4*pi/3) * R^3 (unified with Theorem 3 and AUD-02)",
+            "V_cav_um3": 30.0,
+            "R_30um3_sphere_um": arb_mid(R_30um3_arb, 14),
+            "n25_gamma50_M2": {
+                "Vb_sphere_um3": arb_mid(Vb_25_50ueV_sphere, 14),
+                "ratio_30_over_Vb_sphere": arb_mid(arb(30) / Vb_25_50ueV_sphere, 14),
+                "gain_cap_30_to_Vb_sphere": max(1.0, arb_mid(arb(30) / Vb_25_50ueV_sphere, 14)),
+                "V_max_incoh_0p5_um3": arb_mid(Vmax_incoh_05_25_50, 14),
+                "V_max_coh_0p5_um3": arb_mid(Vmax_coh_05_25_50, 14),
+                "V_max_incoh_0p1_um3": arb_mid(Vmax_incoh_01_25_50, 14),
+                "V_max_coh_0p1_um3": arb_mid(Vmax_coh_01_25_50, 14),
+                "V_max_strict_s2_0p5_um3": arb_mid(Vmax_strict_05_25_50, 14),
+                "gain_cap_30_to_Vmax_incoh_0p1": max(1.0, arb_mid(arb(30) / Vmax_incoh_01_25_50, 14)),
+                "gain_cap_30_to_Vmax_coh_0p1": max(1.0, arb_mid(arb(30) / Vmax_coh_01_25_50, 14)),
+                "gain_cap_30_to_Vmax_strict_s2_0p5": max(1.0, arb_mid(arb(30) / Vmax_strict_05_25_50, 14)),
+                "alpha_30": float(mp.nstr(alpha_30_25_50, 17)),
+                "g2_incoh_at_30um3": float(mp.nstr(g2_incoh_30_25_50, 17)),
+                "g2_coh_amp_at_30um3": float(mp.nstr(g2_coh_30_25_50, 17)),
+                "g2_worst_corner_at_30um3": float(mp.nstr(g2_corner_30_25_50, 17)),
+                "Vmax_emp_central_um3": arb_mid(Vmax_emp_25_50, 14),
+                "ratio_30_over_Vmax_emp": arb_mid(arb(30) / Vmax_emp_25_50, 14),
+            },
+            "comparison_cases": cavity_30um3_cases,
+            "planar_geometry_caveat": "Ohadi et al.'s 30 um^3 planar cavity is an elongated cylinder (L ~ 30 um >> r_b = 2.23 um, area ~ 1 um^2), not a sphere of radius R_30 = 1.93 um; longitudinal pair separations up to 30 um defeat blockade, so thinning along z still yields real gain even when V_mode = 30 um^3 < V_b.",
         },
         "khazali_n24_check": {
             "gamma_24_GHz": g24_GHz,
@@ -351,10 +427,19 @@ def main() -> None:
             "alpha_g2_0p5": float(mp.nstr(alpha_05, 17)),
             "g2_coh_amp_alpha_1": float(mp.nstr(g2_coh_amp_at_naive_alpha_1, 17)),
             "alpha_coh_amp_g2_0p5": float(mp.nstr(alpha_coh_05, 17)),
+            "alpha_30um3_n25_50ueV": float(mp.nstr(alpha_30_25_50, 17)),
+            "g2_incoh_30um3_n25_50ueV": float(mp.nstr(g2_incoh_30_25_50, 17)),
+            "g2_coh_amp_30um3_n25_50ueV": float(mp.nstr(g2_coh_30_25_50, 17)),
         },
     }
     Path("data/results_t3.json").write_text(json.dumps(out, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"T3 DONE | incoh: alpha(0.5)={out['sphere_blockade_constants']['alpha_g2_avg_0p5']:.5f} g2@1={out['sphere_blockade_constants']['g2_avg_at_naive_R_eq_rb']:.5f} | coh_amp: alpha(0.5)={out['sphere_blockade_constants']['alpha_coh_amp_g2_0p5']:.5f} g2@1={out['sphere_blockade_constants']['g2_coh_amp_at_naive_R_eq_rb']:.5f} | rb3(25,50)={out['sub_um3_vs_n25_exciton']['rb3_25_50ueV_um3']:.3f} um3")
+    print(
+        f"T3 DONE | incoh: alpha(0.5)={out['sphere_blockade_constants']['alpha_g2_avg_0p5']:.5f} "
+        f"| coh_amp: alpha(0.5)={out['sphere_blockade_constants']['alpha_coh_amp_g2_0p5']:.5f} "
+        f"| Vb_sphere(25,50)={out['sub_um3_vs_n25_exciton']['Vb_25_50ueV_sphere_um3']:.3f} um3 "
+        f"| 30um3: g2_incoh={out['cavity_30um3_analysis']['n25_gamma50_M2']['g2_incoh_at_30um3']:.5f} "
+        f"g2_coh={out['cavity_30um3_analysis']['n25_gamma50_M2']['g2_coh_amp_at_30um3']:.5f}"
+    )
 
 
 if __name__ == "__main__":

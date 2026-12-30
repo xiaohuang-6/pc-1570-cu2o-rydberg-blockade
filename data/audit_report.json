@@ -11,17 +11,25 @@
       "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 2"
     },
     {
+      "V_max_coh_g2_0p5_n25_50ueV_um3": 85.647541813981,
+      "V_max_incoh_g2_0p5_n25_50ueV_um3": 43.309063871828,
       "V_sphere_r25_um3": 4.6217972868699,
-      "capped_gain_at_n25_50ueV": 2.713767538773904,
-      "claim": "V_mode 30 -> 1 um^3 yields up to ~30x geometric gain, bounded below by the blockade volume r_b^3",
+      "Vb_sphere_at_n25_50ueV_um3": 46.305995022835,
+      "claim": "V_mode 30 -> 1 um^3 yields up to ~30x geometric gain, bounded below by the blockade volume (written r_b^3)",
       "computed": 30.0,
       "flagged": false,
+      "g2_coh_amp_at_30um3_sphere": 0.19903093898174556,
+      "g2_incoh_at_30um3_sphere": 0.38216560434585495,
+      "gain_cap_30_to_Vb_sphere": 1.0,
+      "gain_cap_30_to_Vmax_incoh_0p1": 2.602896784411,
+      "gain_cap_30_to_Vmax_strict_s2_0p5": 5.1829142183781,
       "id": "AUD-02",
-      "note": "Internally consistent: 30/1=30.0x matches '~30', and Ohadi et al. explicitly bound V_mode below by r_b^3 (they do not propose confining an n=25 exciton in 1 um^3). With our n=25 Table I |M|=2 C_6 at 50 ueV, r_b^3=11.055 um^3 exceeds the exciton sphere V(r_25)=4.622 um^3 and caps the 30 um^3 -> r_b^3 gain at 2.71x.",
+      "note": "Internally consistent: 30/1=30.0x matches '~30', and Ohadi et al. explicitly bound V_mode below by the blockade volume (written r_b^3 without the 4pi/3 factor; they do not propose confining an n=25 exciton in 1 um^3). Revision-2 reconciliation (retracting Rev-1's mixed-definition 2.71x cap): using Theorem 3's single sphere volume V_b=(4pi/3)r_b^3=46.306 um^3 at n=25, gamma=50 ueV (Table I |M|=2), V_b > V(r_25)=4.622 um^3 and V_b already exceeds 30 um^3 (30/V_b=0.648, gain cap 1.00x; V_max^incoh=43.309 um^3, V_max^coh=85.648 um^3; spherical 30 um^3 already gives g2_incoh=0.3822, g2_coh=0.1990). Shrinking below 30 um^3 still gains for g2=0.1 (2.60x incoh), strict s=2 (5.18x), lower n / larger gamma, or elongated planar cavities (L~30 um >> r_b).",
       "printed": 30.0,
-      "rb3_at_n25_50ueV_um3": 11.054742004009,
+      "ratio_30_over_Vb_sphere": 0.64786427729727,
       "rel_diff": 0.0,
-      "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 4 (and p. 2)"
+      "source": "Ohadi et al. (2026), Sci. Bull. 71, 5115-5119, p. 4 (and p. 2)",
+      "volume_definition": "Unified sphere volume V = (4*pi/3) * R^3 and V_b = (4*pi/3) * r_b^3"
     },
     {
       "claim": "100 uJ/cm^2 at n=4 yields rho = 5.7e3 um^-3",
